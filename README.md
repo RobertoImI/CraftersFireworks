@@ -4,7 +4,7 @@ Fuegos artificiales que escriben tus mensajes en el cielo.
 
 ## Compilar
 Necesitas Java 21. En esta carpeta: `gradlew build` (Windows) o `./gradlew build`.
-El mod queda en `build/libs/crafters_fireworks-1.4.1.jar`. Para probar directo: `gradlew runClient`.
+El mod queda en `build/libs/crafters_fireworks-1.5.0.jar`. Para probar directo: `gradlew runClient`.
 
 ## Uso
 - **H** o el objeto *Diseñador de fuegos artificiales*: abre el diseñador.
@@ -19,8 +19,12 @@ El mod queda en `build/libs/crafters_fireworks-1.4.1.jar`. Para probar directo: 
 - **Caja de espectáculos**: hasta 40 pasos con espera, cantidad, separación y posición. Empieza con el botón o con un pulso de redstone. Conserva su programa al romperla. Solo la edita quien la colocó, un operador o alguien en creativo.
 
 ## Fuegos desde el suelo
-- Modo **Suelo**: fuente, bengala, cascada, molinete y candela romana, con dos colores, alto, ancho y duración.
+- Modo **Suelo**: fuente, bengala, cascada, molinete, candela romana, mina, batería en abanico y bote de humo, con dos colores, alto, ancho y duración.
 - Clic derecho en un bloque: se enciende ahí. También funcionan en dispensadores y en la caja de espectáculos.
+
+## Formas propias del mod
+- En **Normal**: sauce, palmera, crossette, trueno y humo de color, además de las 5 de Minecraft.
+- El humo está pensado para eventos de día. En *Mis espectáculos* hay un ejemplo diurno.
 
 ## Dibujos
 - Modo **Dibujo**: cuadrícula de 16, 24 o 32. Clic izquierdo pinta, derecho borra, central toma un color.

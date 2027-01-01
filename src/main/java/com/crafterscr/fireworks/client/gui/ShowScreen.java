@@ -263,8 +263,8 @@ public class ShowScreen extends Screen {
     private void stage(GuiGraphics g, Show show) {
         float now = playing ? (Util.getMillis() - start) / 50f : -1;
         float end = Sky.stage(g, viewX, viewY, viewW, viewH, show, cache, now, selected);
-        if (playing) g.drawString(font, String.format("%d:%02d", (int) (now / 1200), (int) (now / 20) % 60), viewX + 5, viewY + 5, Ui.DIM, false);
-        else if (!steps.isEmpty()) g.drawString(font, tr("show.step", selected + 1), viewX + 5, viewY + 5, Ui.DIM, false);
+        if (playing) g.drawString(font, String.format("%d:%02d", (int) (now / 1200), (int) (now / 20) % 60), viewX + 5, viewY + 5, 0xFFC6D2F5, true);
+        else if (!steps.isEmpty()) g.drawString(font, tr("show.step", selected + 1), viewX + 5, viewY + 5, 0xFFC6D2F5, true);
         if (playing && now > end + 10) start = Util.getMillis();
     }
 }

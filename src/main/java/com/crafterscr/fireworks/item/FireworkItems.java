@@ -37,7 +37,7 @@ public final class FireworkItems {
 
     /** Lo que recibe el jugador: los normales de tamaño 1 son cohetes de Minecraft auténticos. */
     public static ItemStack product(Firework f, int count) {
-        if (!(f instanceof Shell s) || s.size() > 1) return rocket(f, count);
+        if (!(f instanceof Shell s) || !s.vanilla()) return rocket(f, count);
         ItemStack stack = new ItemStack(Items.FIREWORK_ROCKET, count);
         stack.set(DataComponents.FIREWORKS, VanillaFireworks.toFireworks(s));
         return stack;

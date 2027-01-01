@@ -9,6 +9,9 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
@@ -18,6 +21,10 @@ public final class SparkBatch {
     private static final ResourceLocation GLOW = CraftersFireworks.id("textures/effect/spark.png");
     private final Matrix4f matrix;
     private final BufferBuilder buffer;
+    private static final ResourceLocation SMOKE = CraftersFireworks.id("textures/effect/smoke.png");
+    private final List<float[]> puffs = new ArrayList<>();
+    /** Luz que recibe el humo, de 0 a 1. */
+    public float light = 1;
     /** Chispas cuadradas en lugar de redondas. */
     public boolean pixel;
     private final float lx, ly, lz, ux, uy, uz;
@@ -31,8 +38,35 @@ public final class SparkBatch {
     }
 
     public void spark(float x, float y, float z, float size, int rgb, float bright, float core) {
+        if (size < 0) {
+            boolean square = pixel;
+            pixel = false;
+            quad(x, y, z, -size * .625f, rgb, bright);
+            pixel = square;
+            return;
+        }
         quad(x, y, z, size * .625f, rgb, bright);
         if (core > 0) quad(x, y, z, size * .31f, 0xFFFFFF, bright * core);
+    }
+
+    /** El humo se guarda y se dibuja al final, de lo más lejano a lo más cercano. */
+    public void puff(float x, float y, float z, float size, int rgb, float alpha, int look) {
+        if (alpha > .1f) puffs.add(new float[]{x, y, z, size * .5f, rgb, alpha, look});
+    }
+
+    private void drawSmoke(boolean depthTest) {
+        if (puffs.isEmpty()) return;
+        if (depthTest) puffs.sort(Comparator.comparingDouble(p -> -(p[0] * p[0] + p[1] * p[1] + p[2] * p[2])));
+        BufferBuilder smoke = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        for (float[] p : puffs) {
+            int rgb = (int) p[4], cr = (int) ((rgb >> 16 & 255) * light), cg = (int) ((rgb >> 8 & 255) * light), cb = (int) ((rgb & 255) * light), a = Math.min(255, (int) (p[5] * 255));
+            float u = p[6] * .25f, v = u + .25f, r = p[3], ax = lx * r, ay = ly * r, az = lz * r, bx = ux * r, by = uy * r, bz = uz * r;
+            smoke.addVertex(matrix, p[0] - ax - bx, p[1] - ay - by, p[2] - az - bz).setUv(u, 1).setColor(cr, cg, cb, a);
+            smoke.addVertex(matrix, p[0] + ax - bx, p[1] + ay - by, p[2] + az - bz).setUv(v, 1).setColor(cr, cg, cb, a);
+            smoke.addVertex(matrix, p[0] + ax + bx, p[1] + ay + by, p[2] + az + bz).setUv(v, 0).setColor(cr, cg, cb, a);
+            smoke.addVertex(matrix, p[0] - ax + bx, p[1] - ay + by, p[2] - az + bz).setUv(u, 0).setColor(cr, cg, cb, a);
+        }
+        upload(smoke.build(), SMOKE, false, depthTest);
     }
 
     private void quad(float x, float y, float z, float r, int rgb, float bright) {
@@ -49,13 +83,19 @@ public final class SparkBatch {
     }
 
     public void draw(boolean depthTest) {
-        MeshData mesh = buffer.build();
+        upload(buffer.build(), GLOW, true, depthTest);
+        drawSmoke(depthTest);
+    }
+
+    /** glow = suma luz, como las chispas; si no, tapa lo que hay detrás, como el humo. */
+    private static void upload(MeshData mesh, ResourceLocation texture, boolean glow, boolean depthTest) {
         if (mesh == null) return;
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.setShaderTexture(0, GLOW);
+        RenderSystem.setShaderTexture(0, texture);
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         RenderSystem.enableBlend();
-        RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
+        if (glow) RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
+        else RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
         RenderSystem.depthMask(false);
         if (depthTest) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();

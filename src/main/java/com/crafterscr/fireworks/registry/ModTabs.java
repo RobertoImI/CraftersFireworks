@@ -26,8 +26,9 @@ public final class ModTabs {
                 out.accept(ModItems.DESIGNER.get());
                 out.accept(ModItems.SHOW_BOX.get());
                 out.accept(FireworkItems.box(Show.example(), "example"));
-                for (Firework f : List.of(Design.welcome(), Design.congrats(), Design.crafters(), Design.party(), Design.drawing(Art.flower(), 20, Design.NONE), Shell.star(), Shell.creeper(), Shell.grand(),
-                        Ground.preset(0), Ground.preset(1), Ground.preset(2), Ground.preset(3), Ground.preset(4))) out.accept(FireworkItems.rocket(f, 1));
+                for (Firework f : List.of(Design.welcome(), Design.congrats(), Design.crafters(), Design.party(), Design.drawing(Art.flower(), 20, Design.NONE), Shell.star(), Shell.creeper(), Shell.grand(), Shell.willow(), Shell.palm(), Shell.crossette(), Shell.thunder(), Shell.smoke(),
+                        Ground.preset(0), Ground.preset(1), Ground.preset(2), Ground.preset(3), Ground.preset(4),
+                        Ground.preset(5), Ground.preset(6), Ground.preset(7))) out.accept(FireworkItems.rocket(f, 1));
             }).build());
 
     private ModTabs() { }

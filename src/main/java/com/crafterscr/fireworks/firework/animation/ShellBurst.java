@@ -14,6 +14,8 @@ public final class ShellBurst extends Anim {
     private record P(float vx, float vy, float vz, int color, int fade, float life, boolean trail, boolean twinkle, float seed) { }
 
     private final List<P> points = new ArrayList<>();
+    private final List<SpecialStar> special = new ArrayList<>();
+    private final List<SmokePuffs> puffs = new ArrayList<>();
     private final float scale;
     private final int flash;
 
@@ -28,16 +30,33 @@ public final class ShellBurst extends Anim {
                 case Shell.STAR -> { star(st, r); reach = Math.max(reach, 6); }
                 case Shell.CREEPER -> { creeper(st, r); reach = Math.max(reach, 6); }
                 case Shell.BURST -> { burst(st, r); reach = Math.max(reach, 5); }
+                case Shell.SMOKE -> {
+                    puffs.add(new SmokePuffs(st, scale, r));
+                    smoky = true;
+                    reach = Math.max(reach, 5);
+                }
+                case Shell.WILLOW, Shell.PALM, Shell.CROSSETTE, Shell.THUNDER -> {
+                    SpecialStar x = new SpecialStar(st, scale, r);
+                    special.add(x);
+                    reach = Math.max(reach, x.reach);
+                    thunder |= st.shape() == Shell.THUNDER;
+                    if (st.shape() == Shell.CROSSETTE) pops.add(14f);
+                }
                 default -> { ball(st, r, .25f, 90); reach = Math.max(reach, 3.2f); }
             }
         }
         flash = Shell.DYES[s.stars().get(0).colors().get(0)];
         width = height = reach * 2 * scale;
-        life = 62;
-        settled = 12;
+        float last = points.isEmpty() ? 0 : 62;
+        for (SpecialStar x : special) last = Math.max(last, x.life);
+        for (SmokePuffs x : puffs) last = Math.max(last, x.life);
+        life = last;
+        settled = special.isEmpty() && puffs.isEmpty() ? 12 : 20;
         grain = .3f * scale;
         // Cada chispa con estela dibuja varias más detrás
         for (P p : points) weight += p.trail ? 7 : 1;
+        for (SpecialStar x : special) weight += x.weight;
+        for (SmokePuffs x : puffs) weight += x.count() * 2;
         if (s.stars().size() > 1) pops.add(3f);
     }
 
@@ -108,9 +127,10 @@ public final class ShellBurst extends Anim {
 
     @Override
     public void render(float age, Sink sink, int skip, int skipExtra, int trail) {
-        if (age < 5) sink.spark(0, 0, 0, 0, scale * 5f, Burst.mix(flash, 0xFFFFFF, .6f), (1 - age / 5) * .8f, 0);
+        if (age < 5 && !(points.isEmpty() && special.isEmpty())) sink.spark(0, 0, 0, 0, -scale * 5f, Burst.mix(flash, 0xFFFFFF, .6f), (1 - age / 5) * .8f, 0);
         int every = Math.max(skip, skipExtra);
         float grow = Burst.GROWTH[every];
+        for (SpecialStar x : special) x.render(age, sink, every, grow, trail);
         for (int i = 0; i < points.size(); i += every) {
             P p = points.get(i);
             if (age > p.life) continue;
@@ -123,6 +143,9 @@ public final class ShellBurst extends Anim {
             draw(p, age, age, Math.min(1, .35f + age * .07f), grow, sink);
         }
     }
+
+    @Override
+    public void smoke(float age, Puff sink, int skip) { for (SmokePuffs x : puffs) x.render(age, sink, skip); }
 
     private void draw(P p, float at, float age, float mul, float grow, Sink sink) {
         if (p.twinkle && age > p.life / 3 && ((int) ((age + p.life) / 3) & 1) != 0) return;

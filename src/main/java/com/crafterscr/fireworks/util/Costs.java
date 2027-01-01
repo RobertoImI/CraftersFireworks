@@ -54,6 +54,11 @@ public final class Costs {
         add(out, Items.GOLD_NUGGET, batch * shapes[Shell.STAR]);
         if (shapes[Shell.CREEPER] > 0) out.add(new Need(new ItemStack(Items.CREEPER_HEAD), i -> i.is(ItemTags.SKULLS), batch * shapes[Shell.CREEPER]));
         add(out, Items.FEATHER, batch * shapes[Shell.BURST]);
+        add(out, Items.GLOW_BERRIES, batch * shapes[Shell.WILLOW]);
+        add(out, Items.BAMBOO, batch * shapes[Shell.PALM]);
+        add(out, Items.QUARTZ, batch * shapes[Shell.CROSSETTE]);
+        add(out, Items.FLINT, batch * shapes[Shell.THUNDER]);
+        add(out, Items.COAL, batch * shapes[Shell.SMOKE]);
         add(out, Items.DIAMOND, batch * trail);
         add(out, Items.GLOWSTONE_DUST, batch * twinkle);
         for (int i = 0; i < 16; i++) if (dyes[i] > 0) add(out, DyeItem.byColor(DyeColor.byId(i)), batch * dyes[i]);

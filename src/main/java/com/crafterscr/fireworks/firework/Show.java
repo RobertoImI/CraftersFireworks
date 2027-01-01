@@ -66,10 +66,25 @@ public record Show(List<Step> steps, boolean loop, int timer) {
         l.add(s(Design.big("¡Gracias", "por venir!", 0, 0x5CF2FF, 0x9B6BFF, Design.LETTERS, Design.SPARKS, 6, 4, 36), 4, 1, 10, 0));
         l.add(s(Ground.preset(Ground.CASCADE).size(12, 40, 9), 7, 1, 10, 0));
         l.add(s(Shell.one(Shell.BURST, 3, 22, true, true, 1, 4, 0), 4, 5, 20, 0));
+        l.add(s(Ground.preset(Ground.MINE), 1, 5, 11, 0));
         l.add(s(Shell.grand(), 3, 3, 30, 0));
         l.add(s(Ground.preset(Ground.CANDLE), 0, 4, 16, 0));
-        l.add(s(Shell.one(Shell.LARGE, 4, 55, true, false, 1, 4), 2, 2, 30, 0));
-        l.add(s(Shell.one(Shell.LARGE, 5, 45, true, true, 0, 14, 1, 4), 2, 1, 10, 0));
+        l.add(s(Shell.palm(), 3, 2, 30, 0));
+        l.add(s(Shell.one(Shell.WILLOW, 4, 60, true, false, 1, 4), 3, 1, 10, 0));
+        l.add(s(Shell.thunder(), 4, 3, 26, 0));
+        return new Show(l, false);
+    }
+
+    /** Muestra para eventos con sol: humo de colores, que sí se aprecia de día. */
+    public static Show day() {
+        List<Step> l = new ArrayList<>();
+        int[][] c = {{0xFF3B3B, 0xFF8A2B}, {0xFFD54A, 0xFFF3B0}, {0x3DFF6E, 0x2EE6C5}, {0x4AA3FF, 0x3A5BFF}, {0xFF4FD8, 0x9B6BFF}};
+        for (int i = 0; i < 5; i++) l.add(s(Ground.preset(Ground.SMOKE).colors(c[i][0], c[i][1]), i == 0 ? 0 : 1, 1, 10, (i - 2) * 11));
+        l.add(s(Shell.one(Shell.SMOKE, 2, 34, false, false, -1, 14, 1), 5, 2, 30, 0));
+        l.add(s(Shell.one(Shell.SMOKE, 3, 46, false, false, -1, 3, 11), 4, 1, 10, 0));
+        l.add(s(Shell.one(Shell.SMOKE, 2, 30, false, false, -1, 4, 5), 4, 3, 26, 0));
+        l.add(s(Shell.one(Shell.SMOKE, 3, 42, false, false, -1, 2, 10, 6), 5, 2, 30, 0));
+        l.add(s(Shell.thunder(), 4, 2, 30, 0));
         return new Show(l, false);
     }
 }

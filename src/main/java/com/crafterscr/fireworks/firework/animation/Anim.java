@@ -10,8 +10,14 @@ import java.util.List;
 /** Animación de una explosión. Distancias en bloques, tiempo en ticks. */
 public abstract class Anim {
     public interface Sink {
-        /** x,y en el plano que mira al jugador; z = profundidad; drop = caída vertical; brillo 0..1+; core = punto blanco central. */
+        /** x,y en el plano que mira al jugador; z = profundidad; drop = caída vertical; brillo 0..1+; core = punto blanco central.
+         *  size negativo = resplandor siempre redondo, aunque las chispas sean cuadradas. */
         void spark(float x, float y, float z, float drop, float size, int rgb, float bright, float core);
+    }
+
+    public interface Puff {
+        /** Nube opaca de humo; look = cuál de los 4 dibujos usa. */
+        void puff(float x, float y, float z, float size, int rgb, float alpha, int look);
     }
 
     public float width, height, life;
@@ -35,6 +41,14 @@ public abstract class Anim {
      * @param trail 0 = sin estelas, 1 = la mitad, 2 = completas
      */
     public abstract void render(float age, Sink sink, int skip, int skipExtra, int trail);
+
+    /** Humo de la animación; la mayoría no tiene. */
+    public void smoke(float age, Puff sink, int skip) { }
+
+    /** Tiene humo de colores, así que se aprecia mejor de día. */
+    public boolean smoky;
+    /** Hace un estruendo al abrirse. */
+    public boolean thunder;
 
     /** Con todo el detalle. */
     public final void render(float age, Sink sink) { render(age, sink, 1, 1, 2); }

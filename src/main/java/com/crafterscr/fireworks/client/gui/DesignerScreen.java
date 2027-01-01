@@ -339,9 +339,12 @@ public class DesignerScreen extends Screen {
         Ui.Slide width = new Ui.Slide(panelX, row(6), w, h, Ground.MIN_WIDTH, Ground.MAX_WIDTH, ground.width(), v -> { ground = ground.size(ground.height(), v, ground.seconds()); groundChanged(); }, v -> tr("ground.width", v));
         width.active = wide; // la bengala solo depende de la altura
         addRenderableWidget(width);
-        addRenderableWidget(new Ui.Slide(panelX, row(7), w, h, Ground.MIN_SECONDS, Ground.MAX_SECONDS, ground.seconds(), v -> { ground = ground.size(ground.height(), ground.width(), v); groundChanged(); }, v -> tr("hold", v)));
-        addRenderableWidget(new Ui.Btn(panelX, row(8), half - 2, h, tr("ground.crackle"), false, ground::crackle, () -> groundStyle(!ground.crackle(), ground.pixel())));
-        addRenderableWidget(new Ui.Btn(panelX + half, row(8), half - 2, h, tr("ground.pixel"), false, ground::pixel, () -> groundStyle(ground.crackle(), !ground.pixel())));
+        Ui.Slide time = new Ui.Slide(panelX, row(7), w, h, Ground.MIN_SECONDS, Ground.MAX_SECONDS, ground.seconds(), v -> { ground = ground.size(ground.height(), ground.width(), v); groundChanged(); }, v -> ground.lasts() ? tr("hold", v) : tr("ground.once"));
+        time.active = ground.lasts();
+        addRenderableWidget(time);
+        boolean sparks = ground.type() != Ground.SMOKE;
+        addRenderableWidget(new Ui.Btn(panelX, row(8), half - 2, h, tr("ground.crackle"), false, ground::crackle, () -> groundStyle(!ground.crackle(), ground.pixel()))).active = sparks;
+        addRenderableWidget(new Ui.Btn(panelX + half, row(8), half - 2, h, tr("ground.pixel"), false, ground::pixel, () -> groundStyle(ground.crackle(), !ground.pixel()))).active = sparks;
     }
 
     private void groundColor(int c) {
@@ -759,7 +762,7 @@ public class DesignerScreen extends Screen {
             int y = row(kind == Kind.GROUND ? 0 : kind == Kind.NORMAL ? 2 : 3) + 4;
             g.drawString(font, tr("dims", Math.round(burst.width), Math.round(burst.height)), panelX + 1, y, Ui.DIM, false);
             if (kind == Kind.NORMAL) {
-                g.drawString(font, shell.size == 1 ? tr("genuine") : tr("enlarged"), panelX + 1, y + 12, Ui.DIM, false);
+                g.drawString(font, tr(shell.build().vanilla() ? "genuine" : shell.stars.stream().anyMatch(s -> s.shape >= Shell.VANILLA_SHAPES) ? "own_shape" : "enlarged"), panelX + 1, y + 12, Ui.DIM, false);
                 y += 12;
             }
             if (onSave == null) {
@@ -791,11 +794,11 @@ public class DesignerScreen extends Screen {
         if (age > burst.life + 8) { start = Util.getMillis(); age = -rise(); }
 
         g.enableScissor(x0, y0, x1, y1);
-        Sky.background(g, x0, y0, x1, y1);
+        Sky.background(g, x0, y0, x1, y1, burst.smoky);
         SparkBatch batch = new SparkBatch(g.pose().last().pose(), 1, 0, 0, 0, -1, 0);
         if (!design.isBlank() || age < 0) Sky.single(batch, design, burst, age, x0, y0, showW, showH);
         Sky.finish(batch);
-        if (!onArt()) g.drawString(font, design.isBlank() ? tr("empty") : tr("dims", Math.round(burst.width), Math.round(burst.height)), x0 + 5, y0 + 5, 0xFF8791B8, false);
+        if (!onArt()) g.drawString(font, design.isBlank() ? tr("empty") : tr("dims", Math.round(burst.width), Math.round(burst.height)), x0 + 5, y0 + 5, 0xFFC6D2F5, true);
         g.disableScissor();
     }
 }

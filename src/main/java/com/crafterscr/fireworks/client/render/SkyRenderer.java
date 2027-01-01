@@ -47,7 +47,7 @@ public final class SkyRenderer {
 
     /** Calcula la animación en segundo plano. Se llama cuando sale el cohete. */
     public static void prepare(Firework fw) {
-        if (fw.isBlank() || fw instanceof Shell s && s.size() == 1) return;
+        if (fw.isBlank() || fw instanceof Shell s && s.vanilla()) return;
         CreeperFace.load();
         RECENT.computeIfAbsent(fw, k -> CompletableFuture.supplyAsync(() -> Anim.of(k, k.hashCode()), Util.backgroundExecutor()));
     }
@@ -60,7 +60,7 @@ public final class SkyRenderer {
     public static void explode(Firework fw, double x, double y, double z, float yaw) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || fw.isBlank()) return;
-        if (fw instanceof Shell s && s.size() == 1) {
+        if (fw instanceof Shell s && s.vanilla()) {
             // Tamaño original: la explosión auténtica de Minecraft, con sus propios sonidos
             mc.level.createFireworks(x, y, z, 0, 0, 0, VanillaFireworks.toFireworks(s).explosions());
             return;
@@ -89,7 +89,16 @@ public final class SkyRenderer {
         a.up = a.right.cross(a.look);
         if (ACTIVE.size() >= MAX_ACTIVE) ACTIVE.remove(0);
         ACTIVE.add(a);
-        if (a.ground) sound(a, SoundEvents.FIREWORK_ROCKET_LAUNCH, 3F, .7F);
+        if (fw instanceof Ground g) {
+            switch (g.type()) {
+                case Ground.MINE -> sound(a, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 8F, .7F);
+                case Ground.SMOKE -> sound(a, SoundEvents.FIRE_EXTINGUISH, 1F, .8F);
+                default -> sound(a, SoundEvents.FIREWORK_ROCKET_LAUNCH, 3F, .7F);
+            }
+        } else if (a.burst.thunder) {
+            sound(a, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 24F, .5F);
+            sound(a, SoundEvents.LIGHTNING_BOLT_IMPACT, 16F, .8F);
+        }
         else sound(a, !(fw instanceof Design d3) || d3.reveal() == Design.BURST ? SoundEvents.FIREWORK_ROCKET_LARGE_BLAST : SoundEvents.FIREWORK_ROCKET_BLAST, 20F, 1F);
     }
 
@@ -105,7 +114,7 @@ public final class SkyRenderer {
             a.age++;
             boolean pop = false;
             while (a.nextPop < a.burst.pops.size() && a.burst.pops.get(a.nextPop) <= a.age) { pop |= a.burst.pops.get(a.nextPop) > 0; a.nextPop++; }
-            if (a.ground && a.age < a.burst.life - 30) {
+            if (a.ground && !a.burst.smoky && a.age < a.burst.life - 30) {
                 if (a.age % 14 == 0) sound(a, SoundEvents.FIRE_AMBIENT, 2F, 1.4F + level.random.nextFloat() * .4F);
                 if (a.crackle && a.age % 40 == 20) sound(a, SoundEvents.FIREWORK_ROCKET_TWINKLE, 3F, 1.1F);
             }
@@ -129,6 +138,8 @@ public final class SkyRenderer {
         int extra = Math.max(crowd, quality == Config.Quality.LOW ? 2 : 1);
         float zoom = event.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2F;
         SparkBatch batch = new SparkBatch(new Matrix4f(), -left.x(), -left.y(), -left.z(), up.x(), up.y(), up.z());
+        // De noche el humo se oscurece, porque no tiene luz propia
+        batch.light = Math.max(.3F, level.getSkyDarken(partial));
         for (Active a : ACTIVE) {
             double reach = (a.burst.width + a.burst.height + a.burst.margin * 4) * 1.5 + 70;
             if (!event.getFrustum().isVisible(AABB.ofSize(a.pos, reach, reach, reach))) continue;
@@ -139,6 +150,8 @@ public final class SkyRenderer {
             float cx = (float) (a.pos.x - cam.x), cy = (float) (a.pos.y - cam.y), cz = (float) (a.pos.z - cam.z);
             float rx = (float) a.right.x, rz = (float) a.right.z, ux = (float) a.up.x, uy = (float) a.up.y, uz = (float) a.up.z;
             float lx = (float) a.look.x, ly = (float) a.look.y, lz = (float) a.look.z;
+            a.burst.smoke(a.age + partial, (x, y, z, size, rgb, alpha, look) ->
+                    batch.puff(cx + rx * x + ux * y + lx * z, cy + uy * y + ly * z, cz + rz * x + uz * y + lz * z, size, rgb, alpha, look), Math.max(far, quality == Config.Quality.LOW ? 2 : 1));
             a.burst.render(a.age + partial, (x, y, z, drop, size, rgb, bright, core) ->
                     batch.spark(cx + rx * x + ux * y + lx * z, cy + uy * y + ly * z - drop, cz + rz * x + uz * y + lz * z, size, rgb, bright, core), far, Math.max(far, extra), trail);
         }

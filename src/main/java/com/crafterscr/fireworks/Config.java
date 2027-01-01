@@ -9,7 +9,7 @@ import net.neoforged.neoforge.common.TranslatableEnum;
 public final class Config {
     public enum Quality implements TranslatableEnum {
         /** Todo el detalle; solo se simplifica lo que está tan lejos que no se distingue. */
-        HIGH(30_000, 1F),
+        HIGH(40_000, 1F),
         MEDIUM(12_000, 1.8F),
         LOW(6_000, 3F);
 
