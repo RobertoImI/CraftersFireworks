@@ -3,7 +3,6 @@ package com.crafterscr.fireworks.entity;
 import com.crafterscr.fireworks.Config;
 import com.crafterscr.fireworks.client.render.SkyRenderer;
 import com.crafterscr.fireworks.firework.Firework;
-import com.crafterscr.fireworks.firework.Ground;
 import com.crafterscr.fireworks.item.FireworkItems;
 import com.crafterscr.fireworks.network.ExplodePayload;
 import com.crafterscr.fireworks.registry.ModEntities;
@@ -40,9 +39,12 @@ public class TextRocketEntity extends Entity implements ItemSupplier {
         this.noPhysics = true;
     }
 
-    public static void launch(Level level, Firework f, double x, double y, double z, float yaw, float forward, float side) {
-        if (f instanceof Ground) {
-            ignite(level, f, x, y, z, yaw, forward, side);
+    public static void launch(Level level, Firework f, double x, double y, double z, float yaw, float forward, float side) { launch(level, f, x, y, z, yaw, forward, side, ExplodePayload.Link.NONE); }
+
+    /** link solo importa si son drones. */
+    public static void launch(Level level, Firework f, double x, double y, double z, float yaw, float forward, float side, ExplodePayload.Link link) {
+        if (!f.launched()) {
+            ignite(level, f, x, y, z, yaw, forward, side, link);
             return;
         }
         TextRocketEntity e = new TextRocketEntity(ModEntities.TEXT_ROCKET.get(), level);
@@ -55,8 +57,8 @@ public class TextRocketEntity extends Entity implements ItemSupplier {
         level.playSound(null, x, y, z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.AMBIENT, 3.0F, 1.0F);
     }
 
-    /** Los de suelo no necesitan cohete: se avisa a los jugadores y cada uno los dibuja. */
-    private static void ignite(Level level, Firework f, double x, double y, double z, float yaw, float forward, float side) {
+    /** Los de suelo, los drones y el humo que sale de abajo no necesitan cohete: se avisa a los jugadores y cada uno los dibuja. */
+    private static void ignite(Level level, Firework f, double x, double y, double z, float yaw, float forward, float side, ExplodePayload.Link link) {
         if (!(level instanceof ServerLevel server)) return;
         double r = Math.toRadians(yaw), px = x - Math.sin(r) * forward - Math.cos(r) * side, pz = z + Math.cos(r) * forward - Math.sin(r) * side, py = y;
         if (forward != 0 || side != 0) {
@@ -64,7 +66,9 @@ public class TextRocketEntity extends Entity implements ItemSupplier {
             int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(px), (int) Math.floor(pz));
             if (Math.abs(ground - y) <= 6) py = ground;
         }
-        PacketDistributor.sendToPlayersNear(server, null, px, py, pz, Config.VIEW_DISTANCE.get(), new ExplodePayload(f, px, py, pz, yaw));
+        // Los drones y el humo salen del piso, pero su figura se dibuja arriba
+        py += f.altitude();
+        PacketDistributor.sendToPlayersNear(server, null, px, py, pz, Config.VIEW_DISTANCE.get(), new ExplodePayload(f, px, py, pz, yaw, link));
     }
 
     @Override
@@ -84,7 +88,10 @@ public class TextRocketEntity extends Entity implements ItemSupplier {
         }
         Firework d = FireworkItems.fireworkOf(getItem());
         // Se prepara la explosión mientras el cohete sube, para que no haya un tirón al abrirse
-        if (flight == 0 && level().isClientSide) SkyRenderer.prepare(d);
+        if (flight == 0 && level().isClientSide) {
+            SkyRenderer.prepare(d);
+            if (d.smoke()) SkyRenderer.trail(d, position(), entityData.get(YAW), entityData.get(FORWARD), entityData.get(SIDE));
+        }
         flight++;
         float life = d.rise(), u = Math.min(1F, flight / life);
         double up = d.height() * (1 - Math.pow(1 - u, 1.7)), out = entityData.get(FORWARD) * u, side = entityData.get(SIDE) * u;
@@ -92,7 +99,8 @@ public class TextRocketEntity extends Entity implements ItemSupplier {
         setPos(startX - Math.sin(yaw) * out - Math.cos(yaw) * side, startY + up, startZ + Math.cos(yaw) * out - Math.sin(yaw) * side);
 
         if (level().isClientSide) {
-            for (int i = 0; i < 2; i++)
+            // El de humo no echa chispas: su estela la dibuja SkyRenderer
+            for (int i = 0; i < 2 && !d.smoke(); i++)
                 level().addParticle(ParticleTypes.FIREWORK, true, getX(), getY() - i * .4, getZ(),
                         random.nextGaussian() * .04, -.12 - random.nextDouble() * .1, random.nextGaussian() * .04);
         } else if (u >= 1F || flight > 3 && entityData.get(SIDE) == 0F && !level().noCollision(this)) {
@@ -102,7 +110,7 @@ public class TextRocketEntity extends Entity implements ItemSupplier {
 
     private void explode(Firework d) {
         if (level() instanceof ServerLevel server)
-            PacketDistributor.sendToPlayersNear(server, null, getX(), getY(), getZ(), Config.VIEW_DISTANCE.get(), new ExplodePayload(d, getX(), getY(), getZ(), entityData.get(YAW)));
+            PacketDistributor.sendToPlayersNear(server, null, getX(), getY(), getZ(), Config.VIEW_DISTANCE.get(), new ExplodePayload(d, getX(), getY(), getZ(), entityData.get(YAW), ExplodePayload.Link.NONE));
         discard();
     }
 

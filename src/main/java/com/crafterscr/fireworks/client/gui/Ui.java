@@ -84,12 +84,12 @@ public final class Ui {
 
         @Override
         public void renderWidget(GuiGraphics g, int mx, int my, float pt) {
-            boolean hover = isHovered(), left = mx < getX() + width / 2;
-            box(g, getX(), getY(), width, height, ROW, hover ? 0xFF6F80BF : LINE);
+            boolean hover = active && isHovered(), left = mx < getX() + width / 2;
+            box(g, getX(), getY(), width, height, active ? ROW : 0xFF1A2036, hover ? 0xFF6F80BF : active ? LINE : 0xFF2A3350);
             int cy = getY() + height / 2;
             g.drawString(font(), "<", getX() + 5, cy - 4, hover && left ? ACCENT : DIM, false);
             g.drawString(font(), ">", getX() + width - 10, cy - 4, hover && !left ? ACCENT : DIM, false);
-            fit(g, Component.empty().append(label).append(": ").append(name.apply(get.getAsInt())), getX() + width / 2, cy, width - 28, TEXT);
+            fit(g, Component.empty().append(label).append(": ").append(name.apply(get.getAsInt())), getX() + width / 2, cy, width - 28, active ? TEXT : 0xFF5E688A);
         }
 
         @Override

@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Las formas propias del mod que no existen en Minecraft: sauce, palmera, crossette y trueno. */
+/** Las formas propias del mod que no existen en Minecraft: sauce, palmera, crossette, trueno y abejas. */
 final class SpecialStar {
     private static final float DRAG = .91f, SPLIT = 14;
 
@@ -63,6 +63,14 @@ final class SpecialStar {
                 }
                 life = 48; reach = 6.5f; weight = 104 * 5;
             }
+            case Shell.BEES -> {
+                for (int i = 0; i < 54; i++) {
+                    float[] d = sphere(i, 54, r);
+                    float v = .3f + r.nextFloat() * .12f;
+                    add(s, r, d[0] * v, d[1] * v, d[2] * v, null, true, 52 + r.nextInt(26));
+                }
+                life = 78; reach = 6.5f; weight = 54 * 8;
+            }
             default -> {
                 for (int i = 0; i < 150; i++) {
                     float[] d = sphere(i, 150, r);
@@ -111,11 +119,12 @@ final class SpecialStar {
         int tail = switch (shape) {
             case Shell.WILLOW -> trails == 0 ? 3 : trails == 1 ? 6 : 11;
             case Shell.PALM -> trails == 0 ? 4 : trails == 1 ? 9 : 18;
+            case Shell.BEES -> trail ? 2 + trails * 4 : 1 + trails * 2;
             case Shell.CROSSETTE -> trail ? trails * 3 : trails;
             default -> 0;
         };
-        float gap = shape == Shell.WILLOW ? 22f / tail : .9f;
-        float big = shape == Shell.PALM ? 1.7f : shape == Shell.CROSSETTE ? 1.3f : 1;
+        float gap = shape == Shell.WILLOW ? 22f / tail : shape == Shell.BEES ? .6f : .9f;
+        float big = shape == Shell.PALM ? 1.7f : shape == Shell.CROSSETTE || shape == Shell.BEES ? 1.3f : 1;
         for (int i = 0; i < points.size(); i += every) {
             P p = points.get(i);
             if (age > p.life || shape == Shell.CROSSETTE && age < SPLIT && !p.lead) continue;
@@ -146,6 +155,12 @@ final class SpecialStar {
             x = (p.vx * go + p.ux * side) * scale;
             y = (p.vy * go + p.uy * side) * scale;
             z = (p.vz * go + p.uz * side) * scale;
+        } else if (shape == Shell.BEES) {
+            // Cada una da vueltas a su propio ritmo mientras se aleja, sin rumbo fijo
+            float s = p.seed * 97, fast = .42f + p.seed * .3f, wide = Math.min(1, t / 9) * (.55f + p.seed * .4f), slow = Math.min(1, t / 20) * 1.5f;
+            x = (p.vx * d + (float) Math.sin(t * fast + s) * wide + (float) Math.sin(t * .11f + s * 3) * slow) * scale;
+            y = (p.vy * d + (float) Math.cos(t * fast + s) * wide + (float) Math.sin(t * .13f + s * 5) * slow) * scale;
+            z = (p.vz * d + (float) Math.sin(t * fast * .8f + s * 2) * wide + (float) Math.cos(t * .1f + s * 7) * slow) * scale;
         } else {
             x = p.vx * d * scale;
             y = p.vy * d * scale;

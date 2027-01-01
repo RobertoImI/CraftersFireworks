@@ -3,6 +3,7 @@ package com.crafterscr.fireworks.block;
 import com.crafterscr.fireworks.Config;
 import com.crafterscr.fireworks.entity.TextRocketEntity;
 import com.crafterscr.fireworks.firework.Show;
+import com.crafterscr.fireworks.network.ExplodePayload;
 import com.crafterscr.fireworks.registry.ModBlocks;
 import com.crafterscr.fireworks.registry.ModComponents;
 import com.crafterscr.fireworks.storage.DesignData;
@@ -31,6 +32,10 @@ public class ShowBoxBlockEntity extends BlockEntity {
     /** Ticks desde el inicio, o -1 si está detenido. */
     private int time = -1;
     private int next;
+    /** Cuándo sale cada paso; se calcula al comenzar. */
+    private int[] ticks = {};
+    /** Número de esta función, para que los drones de una caja no se mezclen con los de otra. */
+    private int run;
     /** Ticks que faltan de la cuenta regresiva. */
     private int countdown;
 
@@ -60,9 +65,13 @@ public class ShowBoxBlockEntity extends BlockEntity {
         RUNNING.add(this);
         time = 0;
         next = 0;
+        ticks = show.ticks();
+        newRun();
         countdown = show.timer() * 20;
         return true;
     }
+
+    private void newRun() { run = (1 + level.random.nextInt(1_000_000)) * 1024; }
 
     public void stop() {
         time = -1;
@@ -85,30 +94,37 @@ public class ShowBoxBlockEntity extends BlockEntity {
             return;
         }
         float yaw = state.getValue(ShowBoxBlock.FACING).toYRot() + 180F;
-        while (box.next < box.show.steps().size() && box.show.launchTick(box.next) <= box.time) {
-            Show.Step s = box.show.steps().get(box.next++);
+        while (box.next < box.ticks.length && box.ticks[box.next] <= box.time) {
+            int step = box.next++;
+            Show.Step s = box.show.steps().get(step);
             if (s.firework().isBlank()) continue;
-            for (int i = 0; i < s.count(); i++)
-                TextRocketEntity.launch(level, s.firework(), pos.getX() + .5, pos.getY() + 1.1, pos.getZ() + .5, yaw, 0, s.offset(i));
+            for (int i = 0; i < s.count(); i++) {
+                // Los drones siguen con el mismo grupo de una figura a la otra
+                ExplodePayload.Link link = s.drones() ? new ExplodePayload.Link(box.run + box.show.leader(step) * 16 + i, box.show.stay(step, i, box.ticks)) : ExplodePayload.Link.NONE;
+                TextRocketEntity.launch(level, s.firework(), pos.getX() + .5, pos.getY() + 1.1, pos.getZ() + .5, yaw, 0, s.offset(i), link);
+            }
         }
         box.time++;
-        if (box.next >= box.show.steps().size()) {
+        if (box.next >= box.ticks.length) {
             // Al repetir se deja una pausa para que terminen las últimas explosiones
             if (!box.show.loop() || !Config.ALLOW_LOOP.get()) box.stop();
-            else if (box.time > box.show.launchTick(box.show.steps().size() - 1) + 100) {
+            else if (box.time > box.show.length(box.ticks)) {
                 // Las repeticiones no vuelven a esperar el temporizador
                 box.time = 0;
                 box.next = 0;
+                box.newRun();
             }
         }
     }
 
-    /** Muestra los segundos que faltan a los jugadores cercanos. */
+    /** Avisa cuánto falta solo a quienes pueden manejar la caja, para que al público le llegue de sorpresa. */
     private void announce(Level level, BlockPos pos, int seconds) {
         Component text = Component.translatable("crafters_fireworks.show.countdown", String.format("%d:%02d", seconds / 60, seconds % 60));
         for (Player p : level.players())
-            if (p.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) < 128 * 128) p.displayClientMessage(text, true);
-        if (seconds <= 5) level.playSound(null, pos.getX() + .5, pos.getY() + 1, pos.getZ() + .5, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 2F, .8F);
+            if (canEdit(p) && p.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) < 128 * 128) {
+                p.displayClientMessage(text, true);
+                if (seconds <= 5) p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, .5F, .8F);
+            }
     }
 
     @Override

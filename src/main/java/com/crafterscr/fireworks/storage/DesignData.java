@@ -133,6 +133,7 @@ public final class DesignData {
             c.putInt("count", p.count());
             c.putInt("spacing", p.spacing());
             c.putInt("side", p.side());
+            if (p.apart()) c.putBoolean("apart", true);
             steps.add(c);
         }
         t.put("steps", steps);
@@ -144,7 +145,7 @@ public final class DesignData {
         ListTag list = t.getList("steps", Tag.TAG_COMPOUND);
         for (int i = 0; i < Math.min(list.size(), Show.MAX_STEPS); i++) {
             CompoundTag c = list.getCompound(i);
-            steps.add(new Show.Step(anyFromTag(c.getCompound("firework")), c.getInt("delay"), c.getInt("count"), c.getInt("spacing"), c.getInt("side")));
+            steps.add(new Show.Step(anyFromTag(c.getCompound("firework")), c.getInt("delay"), c.getInt("count"), c.getInt("spacing"), c.getInt("side"), c.getBoolean("apart")));
         }
         return new Show(steps, t.getBoolean("loop"), t.getInt("timer"));
     }
@@ -173,6 +174,7 @@ public final class DesignData {
         t.putInt("height", d.height());
         t.putBoolean("face_viewer", d.faceViewer());
         t.putBoolean("pixel", d.pixel());
+        if (d.style() != Design.FIRE) t.putInt("style", d.style());
         if (!d.art().isEmpty()) {
             // Dos celdas por byte
             String c = d.art().cells();
@@ -218,6 +220,6 @@ public final class DesignData {
         return new Design(lines, t.getInt("font"), t.getInt("weight"), t.getBoolean("hollow"), t.getInt("mode"), colors,
                 t.getInt("color2"), t.getInt("fade"), t.getBoolean("outline"), t.getInt("outline_color"), t.getInt("reveal"),
                 t.getInt("extra"), t.getBoolean("trail"), t.getBoolean("twinkle"), t.getInt("size"), t.getInt("detail"),
-                t.getInt("hold"), t.getInt("height"), t.getBoolean("face_viewer"), t.getBoolean("pixel"), art(t), t.contains("art_size") ? t.getInt("art_size") : 16);
+                t.getInt("hold"), t.getInt("height"), t.getBoolean("face_viewer"), t.getBoolean("pixel"), art(t), t.contains("art_size") ? t.getInt("art_size") : 16, t.getInt("style"));
     }
 }

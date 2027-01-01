@@ -35,11 +35,12 @@ public final class ShellBurst extends Anim {
                     smoky = true;
                     reach = Math.max(reach, 5);
                 }
-                case Shell.WILLOW, Shell.PALM, Shell.CROSSETTE, Shell.THUNDER -> {
+                case Shell.WILLOW, Shell.PALM, Shell.CROSSETTE, Shell.THUNDER, Shell.BEES -> {
                     SpecialStar x = new SpecialStar(st, scale, r);
                     special.add(x);
                     reach = Math.max(reach, x.reach);
                     thunder |= st.shape() == Shell.THUNDER;
+                    buzz |= st.shape() == Shell.BEES;
                     if (st.shape() == Shell.CROSSETTE) pops.add(14f);
                 }
                 default -> { ball(st, r, .25f, 90); reach = Math.max(reach, 3.2f); }

@@ -52,7 +52,7 @@ public class DesignerScreen extends Screen {
         int font, weight, mode, reveal, extra, size, detail, hold, height;
         boolean hollow, outline, trail, twinkle, face, pixel;
         Art art;
-        int artSize;
+        int artSize, style;
 
         Draft(Design d) {
             for (int i = 0; i < 3; i++) { lines[i] = d.lines().get(i); colors[i] = d.colors().get(i); }
@@ -60,12 +60,12 @@ public class DesignerScreen extends Screen {
             font = d.font(); weight = d.weight(); mode = d.mode(); reveal = d.reveal(); extra = d.extra();
             size = d.size(); detail = d.detail(); hold = d.hold(); height = d.height();
             hollow = d.hollow(); outline = d.outline(); trail = d.trail(); twinkle = d.twinkle(); face = d.faceViewer(); pixel = d.pixel();
-            art = d.art(); artSize = d.artSize();
+            art = d.art(); artSize = d.artSize(); style = d.style();
         }
 
         Design build() {
             return new Design(List.of(lines), font, weight, hollow, mode, List.of(colors[0], colors[1], colors[2]), colors[3], colors[5],
-                    outline, colors[4], reveal, extra, trail, twinkle, size, detail, hold, height, face, pixel, art, artSize);
+                    outline, colors[4], reveal, extra, trail, twinkle, size, detail, hold, height, face, pixel, art, artSize, style);
         }
     }
 
@@ -305,8 +305,15 @@ public class DesignerScreen extends Screen {
 
     private void kind(Kind k) {
         if (kind == k) return;
+        Draft before = draft;
+        boolean figures = !small();
         kind = k;
         draft = k == Kind.ART ? artDraft : textDraft;
+        // En un espectáculo de drones o de humo, pasar de texto a dibujo mantiene el estilo
+        if (onSave != null && figures && !small() && before.style != Design.FIRE) {
+            draft.style = before.style;
+            draft.reveal = before.reveal;
+        }
         tab = k == Kind.ART ? ART_TAB : 0;
         rebuild();
         replay();
@@ -342,13 +349,15 @@ public class DesignerScreen extends Screen {
         Ui.Slide time = new Ui.Slide(panelX, row(7), w, h, Ground.MIN_SECONDS, Ground.MAX_SECONDS, ground.seconds(), v -> { ground = ground.size(ground.height(), ground.width(), v); groundChanged(); }, v -> ground.lasts() ? tr("hold", v) : tr("ground.once"));
         time.active = ground.lasts();
         addRenderableWidget(time);
-        boolean sparks = ground.type() != Ground.SMOKE;
-        addRenderableWidget(new Ui.Btn(panelX, row(8), half - 2, h, tr("ground.crackle"), false, ground::crackle, () -> groundStyle(!ground.crackle(), ground.pixel()))).active = sparks;
-        addRenderableWidget(new Ui.Btn(panelX + half, row(8), half - 2, h, tr("ground.pixel"), false, ground::pixel, () -> groundStyle(ground.crackle(), !ground.pixel()))).active = sparks;
+        boolean sparks = ground.type() != Ground.SMOKE, paper = ground.type() == Ground.CONFETTI;
+        addRenderableWidget(new Ui.Btn(panelX, row(8), half - 2, h, tr(paper ? "ground.streamers" : "ground.crackle"), false, ground::crackle, () -> groundStyle(!ground.crackle(), ground.pixel()))).active = sparks;
+        addRenderableWidget(new Ui.Btn(panelX + half, row(8), half - 2, h, tr(paper ? "ground.multicolor" : "ground.pixel"), false, ground::pixel, () -> groundStyle(ground.crackle(), !ground.pixel()))).active = sparks;
     }
 
     private void groundColor(int c) {
         ground = groundSlot == 0 ? ground.colors(c, ground.color2()) : ground.colors(ground.color(), c);
+        // Al elegir colores propios, el confeti deja de ser multicolor
+        if (ground.type() == Ground.CONFETTI) ground = new Ground(ground.type(), ground.color(), ground.color2(), ground.height(), ground.width(), ground.seconds(), ground.crackle(), false);
         groundChanged();
     }
 
@@ -366,7 +375,7 @@ public class DesignerScreen extends Screen {
         boomed = true;
     }
 
-    private static float rise() { return kind == Kind.GROUND ? 0 : RISE; }
+    private float rise() { return design == null || design.launched() ? RISE : 0; }
 
     // ---- Dibujo en cuadrícula ----
     private boolean onArt() { return kind == Kind.ART && tab == ART_TAB; }
@@ -659,13 +668,29 @@ public class DesignerScreen extends Screen {
 
     private void effectsTab() {
         int h = pitch - 3, w = panelW - 2, half = panelW / 2;
-        addRenderableWidget(new Ui.Cycle(panelX, row(0), w, h, tr("reveal"), Design.REVEALS, () -> draft.reveal, v -> { draft.reveal = v; rebuild(); replay(); }, v -> tr("reveal." + v)));
-        addRenderableWidget(new Ui.Cycle(panelX, row(1), w, h, tr("extra"), Design.EXTRAS, () -> draft.extra, v -> { draft.extra = v; rebuild(); replay(); }, v -> tr("extra." + v)));
-        addRenderableWidget(new Ui.Btn(panelX, row(2), half - 2, h, tr("trail"), false, () -> draft.trail, () -> { draft.trail = !draft.trail; rebuild(); replay(); }));
-        addRenderableWidget(new Ui.Btn(panelX + half, row(2), half - 2, h, tr("twinkle"), false, () -> draft.twinkle, () -> { draft.twinkle = !draft.twinkle; changed(); }));
-        slider(3, 0, w, 1, 10, draft.hold, v -> draft.hold = v, "hold");
-        slider(4, 0, w, 1, 5, draft.detail, v -> draft.detail = v, "detail");
-        addRenderableWidget(new Ui.Cycle(panelX, row(5), w, h, tr("spark"), 2, () -> draft.pixel ? 1 : 0, v -> { draft.pixel = v == 1; changed(); }, v -> tr("spark." + v)));
+        boolean fire = draft.style == Design.FIRE, drones = draft.style == Design.DRONES;
+        Ui.Cycle style = new Ui.Cycle(panelX, row(0), w, h, tr("style"), Design.STYLES, () -> draft.style, v -> {
+            draft.style = v;
+            // Lo más vistoso de los drones es que una figura se convierta en otra
+            if (v == Design.DRONES) draft.reveal = Design.LETTERS;
+            else draft.reveal = Design.BURST;
+            rebuild();
+            replay();
+            rebuildWidgets();
+        }, v -> tr("style." + v));
+        style.setTooltip(Tooltip.create(tr("style.tip")));
+        addRenderableWidget(style);
+        if (drones) {
+            Ui.Cycle order = new Ui.Cycle(panelX, row(1), w, h, tr("figures"), 2, () -> draft.reveal == Design.BURST ? 0 : 1, v -> { draft.reveal = v; rebuild(); replay(); }, v -> tr("figures." + v));
+            order.setTooltip(Tooltip.create(tr("figures.tip")));
+            addRenderableWidget(order);
+        } else addRenderableWidget(new Ui.Cycle(panelX, row(1), w, h, tr("reveal"), fire ? Design.REVEALS : Design.RISE + 1, () -> draft.reveal, v -> { draft.reveal = v; rebuild(); replay(); }, v -> tr((fire ? "reveal." : "reveal.smoke.") + v)));
+        addRenderableWidget(new Ui.Cycle(panelX, row(2), w, h, tr("extra"), Design.EXTRAS, () -> draft.extra, v -> { draft.extra = v; rebuild(); replay(); }, v -> tr("extra." + v))).active = fire;
+        addRenderableWidget(new Ui.Btn(panelX, row(3), half - 2, h, tr("trail"), false, () -> draft.trail, () -> { draft.trail = !draft.trail; rebuild(); replay(); })).active = fire || drones;
+        addRenderableWidget(new Ui.Btn(panelX + half, row(3), half - 2, h, tr("twinkle"), false, () -> draft.twinkle, () -> { draft.twinkle = !draft.twinkle; changed(); })).active = fire || drones;
+        slider(4, 0, w, 1, 10, draft.hold, v -> draft.hold = v, "hold");
+        slider(5, 0, w, 1, 5, draft.detail, v -> draft.detail = v, "detail");
+        addRenderableWidget(new Ui.Cycle(panelX, row(6), w, h, tr("spark"), 2, () -> draft.pixel ? 1 : 0, v -> { draft.pixel = v == 1; changed(); }, v -> tr("spark." + v))).active = fire;
     }
 
     private void rocketTab() {
@@ -724,7 +749,15 @@ public class DesignerScreen extends Screen {
             double r = Math.toRadians(minecraft.player.getYRot()), far = Math.max(10, Math.max(g.width(), g.height()) * 1.1);
             Vec3 me = minecraft.player.position();
             minecraft.setScreen(null);
-            SkyRenderer.explode(design, me.x - Math.sin(r) * far, me.y, me.z + Math.cos(r) * far, minecraft.player.getYRot());
+            SkyRenderer.test(design, me.x - Math.sin(r) * far, me.y, me.z + Math.cos(r) * far, minecraft.player.getYRot());
+            return;
+        }
+        if (!design.launched()) {
+            // Los drones y el humo sin cohete salen del piso, a una distancia desde la que se vea toda la figura
+            double r = Math.toRadians(minecraft.player.getYRot()), far = Math.max(design.altitude() * 1.1, burst.width * 1.05);
+            Vec3 me = minecraft.player.position();
+            minecraft.setScreen(null);
+            SkyRenderer.test(design, me.x - Math.sin(r) * far, me.y + design.altitude(), me.z + Math.cos(r) * far, minecraft.player.getYRot());
             return;
         }
         var cam = minecraft.gameRenderer.getMainCamera();
@@ -732,7 +765,7 @@ public class DesignerScreen extends Screen {
         double dist = Math.max(24, Math.hypot(burst.width, burst.height) * 1.05);
         Vec3 p = cam.getPosition().add(-Math.sin(yaw) * Math.cos(pitchUp) * dist, Math.sin(pitchUp) * dist, Math.cos(yaw) * Math.cos(pitchUp) * dist);
         minecraft.setScreen(null);
-        SkyRenderer.explode(design, p.x, p.y, p.z, cam.getYRot());
+        SkyRenderer.test(design, p.x, p.y, p.z, cam.getYRot());
     }
 
     // ---------- Dibujo ----------
@@ -789,7 +822,8 @@ public class DesignerScreen extends Screen {
         float age = age();
         if (age >= 0 && !boomed) {
             boomed = true;
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.FIREWORK_ROCKET_BLAST, 1F, .35F));
+            boolean smoke = design.smoke();
+            if (!(design instanceof Design d) || !d.drones()) minecraft.getSoundManager().play(SimpleSoundInstance.forUI(smoke ? SoundEvents.FIRE_EXTINGUISH : SoundEvents.FIREWORK_ROCKET_BLAST, smoke ? .6F : 1F, smoke ? .15F : .35F));
         }
         if (age > burst.life + 8) { start = Util.getMillis(); age = -rise(); }
 

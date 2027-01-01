@@ -20,7 +20,14 @@ public abstract class Anim {
         void puff(float x, float y, float z, float size, int rgb, float alpha, int look);
     }
 
+    public interface Paper {
+        /** Papelito: spin = giro en radianes; flat = qué tan de frente se ve, de 0 (de canto) a 1. */
+        void paper(float x, float y, float z, float size, int rgb, float alpha, float spin, float flat);
+    }
+
     public float width, height, life;
+    /** Cuánto baja respecto al punto de origen: los drones despegan desde el piso. */
+    public float below;
     /** Espacio que ocupan los adornos alrededor de la figura. */
     public float margin;
     /** Momento en que la figura ya se ve completa. */
@@ -45,19 +52,24 @@ public abstract class Anim {
     /** Humo de la animación; la mayoría no tiene. */
     public void smoke(float age, Puff sink, int skip) { }
 
-    /** Tiene humo de colores, así que se aprecia mejor de día. */
+    /** Papelitos de la animación; solo los tiene el confeti. */
+    public void paper(float age, Paper sink, int skip) { }
+
+    /** Tiene humo o papelitos, que tapan en vez de brillar: se aprecia mejor de día. */
     public boolean smoky;
     /** Hace un estruendo al abrirse. */
     public boolean thunder;
+    /** Zumba mientras vuela. */
+    public boolean buzz;
 
     /** Con todo el detalle. */
     public final void render(float age, Sink sink) { render(age, sink, 1, 1, 2); }
 
     public static Anim of(Firework f, long seed) {
         return switch (f) {
-            case Design d -> new Burst(d, seed);
+            case Design d -> d.drones() ? new DroneShow(d, seed) : d.smoke() ? new SmokeSign(d, seed) : new Burst(d, seed);
             case Shell s -> new ShellBurst(s, seed);
-            case Ground g -> new GroundAnim(g);
+            case Ground g -> g.type() == Ground.CONFETTI ? new Confetti(g) : new GroundAnim(g);
         };
     }
 }

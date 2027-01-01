@@ -27,10 +27,10 @@ public final class ModNetwork {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("5");
+        PayloadRegistrar r = event.registrar("7");
         r.playToClient(OpenShowPayload.TYPE, OpenShowPayload.CODEC, (p, ctx) -> ctx.enqueueWork(() -> ShowScreen.open(p.pos(), p.show(), p.running())));
         r.playToServer(SaveShowPayload.TYPE, SaveShowPayload.CODEC, (p, ctx) -> ctx.enqueueWork(() -> save(ctx.player(), p)));
-        r.playToClient(ExplodePayload.TYPE, ExplodePayload.CODEC, (p, ctx) -> ctx.enqueueWork(() -> SkyRenderer.explode(p.design(), p.x(), p.y(), p.z(), p.yaw())));
+        r.playToClient(ExplodePayload.TYPE, ExplodePayload.CODEC, (p, ctx) -> ctx.enqueueWork(() -> SkyRenderer.explode(p.design(), p.x(), p.y(), p.z(), p.yaw(), p.link())));
         r.playToServer(CreateRocketPayload.TYPE, CreateRocketPayload.CODEC, (p, ctx) -> ctx.enqueueWork(() -> create(ctx.player(), p)));
     }
 

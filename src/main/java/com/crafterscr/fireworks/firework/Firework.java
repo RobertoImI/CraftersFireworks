@@ -11,5 +11,11 @@ public sealed interface Firework permits Design, Shell, Ground {
     default int altitude() { return height(); }
 
     /** Ticks que tarda en subir antes de abrirse. */
-    default float rise() { return 16 + height() * .5f; }
+    default float rise() { return launched() ? 16 + height() * .5f : 0; }
+
+    /** Sube con un cohete. Los de suelo, los drones y el humo que sale de abajo empiezan directamente desde el piso. */
+    default boolean launched() { return true; }
+
+    /** Está hecho solo de humo: su cohete deja una estela de color en lugar de chispas. */
+    default boolean smoke() { return false; }
 }

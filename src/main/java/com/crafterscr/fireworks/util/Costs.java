@@ -26,7 +26,9 @@ public final class Costs {
         List<Need> out = new ArrayList<>();
         if (f instanceof Design d) {
             add(out, Items.PAPER, count);
-            add(out, Items.GUNPOWDER, count * (d.height() > 55 ? 3 : d.height() > 28 ? 2 : 1));
+            if (d.style() == Design.DRONES) add(out, Items.REDSTONE, count * 2);
+            else add(out, Items.GUNPOWDER, count * (d.height() > 55 ? 3 : d.height() > 28 ? 2 : 1));
+            if (d.style() == Design.SMOKE) add(out, Items.COAL, (count + 3) / 4);
             out.add(new Need(new ItemStack(Items.RED_DYE), s -> s.getItem() instanceof DyeItem, (count + 7) / 8));
             return out;
         }
@@ -59,6 +61,7 @@ public final class Costs {
         add(out, Items.QUARTZ, batch * shapes[Shell.CROSSETTE]);
         add(out, Items.FLINT, batch * shapes[Shell.THUNDER]);
         add(out, Items.COAL, batch * shapes[Shell.SMOKE]);
+        add(out, Items.HONEYCOMB, batch * shapes[Shell.BEES]);
         add(out, Items.DIAMOND, batch * trail);
         add(out, Items.GLOWSTONE_DUST, batch * twinkle);
         for (int i = 0; i < 16; i++) if (dyes[i] > 0) add(out, DyeItem.byColor(DyeColor.byId(i)), batch * dyes[i]);

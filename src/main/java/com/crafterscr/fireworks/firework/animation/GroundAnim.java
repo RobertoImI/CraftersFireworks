@@ -144,7 +144,7 @@ public final class GroundAnim extends Anim {
                 float old = k * 24f / embers, t = age - old;
                 if (t < 0 || t > end) continue;
                 float x, y;
-                if (t < fuse) {
+                if (t < fuse || line == 0) {
                     // Sube con un leve vaivén
                     x = f.type() == Ground.CASCADE ? side * w / 2 : 0;
                     x += (float) Math.sin(t * .7f) * .1f;

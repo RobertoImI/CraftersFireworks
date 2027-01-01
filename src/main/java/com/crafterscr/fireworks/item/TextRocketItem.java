@@ -54,7 +54,7 @@ public class TextRocketItem extends Item {
             else if (f instanceof Shell s) wide = s.size() * 12;
             // Los de suelo se encienden unos pasos adelante
             float forward = f instanceof Ground g ? Math.max(5, g.width() * .6F) : Math.max(16, Math.min(70, wide));
-            TextRocketEntity.launch(level, f, player.getX(), f instanceof Ground ? player.getY() : player.getEyeY() + .2, player.getZ(), player.getYRot(), forward, 0);
+            TextRocketEntity.launch(level, f, player.getX(), !f.launched() ? player.getY() : player.getEyeY() + .2, player.getZ(), player.getYRot(), forward, 0);
             stack.consume(1, player);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
@@ -66,7 +66,9 @@ public class TextRocketItem extends Item {
         if (f instanceof Ground g) return Component.translatable("crafters_fireworks.ground.type." + g.type());
         if (f instanceof Shell s) return Component.translatable("crafters_fireworks.rocket.normal", s.size());
         String title = f.title();
-        if (title.isBlank() && f instanceof Design d && !d.art().isEmpty()) return Component.translatable("crafters_fireworks.rocket.art");
+        if (title.isBlank() && f instanceof Design d && d.style() == Design.FIRE && !d.art().isEmpty()) return Component.translatable("crafters_fireworks.rocket.art");
+        if (f instanceof Design d && d.drones()) return Component.translatable("crafters_fireworks.rocket.drones", title);
+        if (f instanceof Design d && d.smoke()) return title.isBlank() ? Component.translatable("crafters_fireworks.rocket.smoke_art") : Component.translatable("crafters_fireworks.rocket.smoke", title);
         return title.isBlank() ? super.getName(stack) : Component.translatable("crafters_fireworks.rocket.named", title);
     }
 

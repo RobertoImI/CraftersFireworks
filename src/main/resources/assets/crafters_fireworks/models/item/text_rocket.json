@@ -2,5 +2,19 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "crafters_fireworks:item/text_rocket"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "crafters_fireworks:look": 0.5
+      },
+      "model": "crafters_fireworks:item/smoke_rocket"
+    },
+    {
+      "predicate": {
+        "crafters_fireworks:look": 1
+      },
+      "model": "crafters_fireworks:item/drones"
+    }
+  ]
 }

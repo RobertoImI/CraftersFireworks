@@ -22,7 +22,7 @@ public final class Burst extends Anim {
     }
 
     private static final float GROW = 16, FADE = 34;
-    private static final int MAX_POINTS = 4200;
+    private static final int MAX_POINTS = 4200, COARSE_POINTS = 900;
     private static final float SETTLED = 1 - (float) Math.pow(2, -9);
     /** Cuánto crece cada chispa al dibujar 1 de cada 1, 2, 3 o 4. */
     static final float[] GROWTH = {1f, 1f, 1.41f, 1.73f, 2f};
@@ -33,7 +33,22 @@ public final class Burst extends Anim {
     private final float textEnd;
     private float spacing;
 
-    public Burst(Design d, long seed) {
+    public Burst(Design d, long seed) { this(d, seed, false); }
+
+    /** Un punto de la figura, para quien la dibuja de otra forma. ox, oy = de dónde sale; hue = -1 si no es arcoíris. */
+    record Dot(float x, float y, float ox, float oy, int rgb, float hue, float delay, float seed, boolean edge) { }
+
+    /** La figura con pocos puntos grandes: un dron o una nube por cada uno. */
+    static Burst coarse(Design d, long seed) { return new Burst(d, seed, true); }
+
+    List<Dot> dots() {
+        List<Dot> out = new ArrayList<>();
+        for (P p : points) if (p.kind <= 1)
+            out.add(new Dot(p.tx, p.ty, p.ox, p.oy, p.color, design.mode() == Design.RAINBOW && p.kind == 0 && !p.art ? p.hue : -1, p.delay, p.seed, p.kind == 1));
+        return out;
+    }
+
+    private Burst(Design d, long seed, boolean coarse) {
         this.design = d;
         this.pixel = d.pixel();
         Random r = new Random(seed);
@@ -62,8 +77,8 @@ public final class Burst extends Anim {
 
         // Las letras de píxel usan su propia cuadrícula: 1, 2 o 3 chispas por lado de cada píxel
         boolean grid = font.px > 0;
-        int sub = d.detail() <= 2 ? 1 : d.detail() <= 4 ? 2 : 3;
-        float step = grid ? font.px / sub : cap / (9.5f + d.detail() * 2.5f);
+        int sub = coarse || d.detail() <= 2 ? 1 : d.detail() <= 4 ? 2 : 3, most = coarse ? COARSE_POINTS : MAX_POINTS;
+        float step = grid ? font.px / sub : cap / (coarse ? 6.5f + d.detail() * 1.2f : 9.5f + d.detail() * 2.5f);
         float maxDelay = 0;
         for (int attempt = 0; attempt < 6; attempt++) {
             points.clear();
@@ -88,21 +103,21 @@ public final class Burst extends Anim {
                     pen += g.adv + cap * .04f;
                 }
             }
-            if (points.size() <= MAX_POINTS) break;
+            if (points.size() <= most) break;
             if (grid) { if (sub == 1) break; step = font.px / --sub; continue; }
-            step *= Math.max(1.08f, 1.06f * (float) Math.sqrt(points.size() / (double) MAX_POINTS));
+            step *= Math.max(1.08f, 1.06f * (float) Math.sqrt(points.size() / (double) most));
         }
         if (d.reveal() == Design.WRITE) maxDelay = 34;
         int letters = points.size();
         this.spacing = step * unit;
         if (hasArt) {
-            float s = emitArt(d, r, art, box, cell, height / 2f);
+            float s = emitArt(d, r, art, box, cell, height / 2f, coarse);
             if (lines.isEmpty()) spacing = s;
         }
         for (P p : points.subList(0, letters)) p.size = spacing * (d.pixel() ? (p.kind == 1 ? 1.3f : 1.5f) : p.kind == 1 ? 1.9f : 2.35f) * (font.px > 0 ? .82f + d.weight() * .06f : 1f);
         this.settled = maxDelay + GROW + 2;
         this.textEnd = maxDelay + GROW + d.hold() * 20f;
-        addExtras(d, r, maxDelay);
+        if (!coarse) addExtras(d, r, maxDelay);
         this.life = textEnd + FADE + 14;
         this.grain = spacing;
         this.weight = points.size();
@@ -117,10 +132,10 @@ public final class Burst extends Anim {
     }
 
     /** top = borde superior del dibujo. Devuelve la separación entre chispas. */
-    private float emitArt(Design d, Random r, Art art, int[] box, float cell, float top) {
+    private float emitArt(Design d, Random r, Art art, int[] box, float cell, float top, boolean coarse) {
         int filled = 0;
         for (int i = 0; i < art.cells().length(); i++) if (art.cells().charAt(i) != '0') filled++;
-        int sub = d.detail() <= 2 ? 1 : d.detail() <= 4 ? 2 : 3;
+        int sub = coarse || d.detail() <= 2 ? 1 : d.detail() <= 4 ? 2 : 3;
         while (sub > 1 && filled * sub * sub > MAX_POINTS) sub--;
         float step = cell / sub, w = (box[2] - box[0] + 1) * cell, h = (box[3] - box[1] + 1) * cell;
         for (int y = box[1]; y <= box[3]; y++)
@@ -337,7 +352,7 @@ public final class Burst extends Anim {
         if (age < 7 && design.reveal() == Design.BURST) {
             float f = 1 - age / 7f;
             float s = Math.max(margin * 2.4f, radius * 1.1f);
-            sink.spark(0, 0, 0, 0, s * (1.2f - f * .4f), mix(design.colors().get(0), 0xFFFFFF, .55f), f * f * .8f, 0);
+            sink.spark(0, 0, 0, 0, -s * (1.2f - f * .4f), mix(design.colors().get(0), 0xFFFFFF, .55f), f * f * .8f, 0);
         }
         for (int i = 0; i < points.size(); i++) {
             P p = points.get(i);

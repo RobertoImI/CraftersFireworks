@@ -31,12 +31,13 @@ public class LibraryScreen extends Screen {
     /** Lo que se está editando en la pantalla anterior; nulo si no hay nada que guardar. */
     private final Object current;
     private final Consumer<Object> onLoad;
-    private final Map<Firework, Anim> cache = new HashMap<>();
+    private final Map<Object, Anim> cache = new HashMap<>();
     private List<String> names = new ArrayList<>();
     /** Índice en la lista; en espectáculos los dos primeros son los ejemplos incluidos. */
     private int selected = -1, scroll, ticks;
     private Library.Entry shown;
     private String typed, status = "";
+    private static final List<String> EXAMPLES = List.of("lib.example", "lib.example_day");
     private boolean statusBad, askReplace, askDelete;
     private long start;
     private Ui.Btn saveBtn;
@@ -53,10 +54,10 @@ public class LibraryScreen extends Screen {
 
     private static Component tr(String key, Object... args) { return Component.translatable("crafters_fireworks." + key, args); }
 
-    private int builtin() { return shows ? 2 : 0; }
+    private int builtin() { return shows ? EXAMPLES.size() : 0; }
     private int size() { return names.size() + builtin(); }
-    private boolean isExample() { return shows && selected >= 0 && selected < 2; }
-    private String label(int i) { return shows && i < 2 ? tr(i == 0 ? "lib.example" : "lib.example_day").getString() : names.get(i - builtin()); }
+    private boolean isExample() { return shows && selected >= 0 && selected < builtin(); }
+    private String label(int i) { return i < builtin() ? tr(EXAMPLES.get(i)).getString() : names.get(i - builtin()); }
 
     @Override
     protected void init() {
@@ -254,7 +255,7 @@ public class LibraryScreen extends Screen {
             int i = scroll + r, y = listTop + r * ROW_H;
             boolean sel = i == selected, hover = inList(mx, my) && (my - listTop) / ROW_H == r;
             Ui.box(g, panelX, y, w - 5, ROW_H - 1, sel ? 0xFF33406B : hover ? Ui.ROW_HOVER : Ui.ROW, sel ? Ui.ACCENT : Ui.LINE);
-            g.drawString(font, font.plainSubstrByWidth(label(i), w - 16), panelX + 6, y + 3, shows && i < 2 ? Ui.ACCENT : Ui.TEXT, false);
+            g.drawString(font, font.plainSubstrByWidth(label(i), w - 16), panelX + 6, y + 3, i < builtin() ? Ui.ACCENT : Ui.TEXT, false);
         }
         if (size() > rows) {
             int track = rows * ROW_H - 1, bar = Math.max(8, track * rows / size()), y = listTop + (track - bar) * scroll / Math.max(1, size() - rows);
@@ -271,15 +272,15 @@ public class LibraryScreen extends Screen {
         if (shown != null && shown.item() instanceof Show s) {
             float end = Sky.stage(g, viewX, viewY, viewW, viewH, s, cache, now, -1);
             if (now > end + 10) start = Util.getMillis();
-            g.drawString(font, tr("show.summary", s.steps().size(), s.steps().isEmpty() ? 0 : s.launchTick(s.steps().size() - 1) / 20), viewX + 5, viewY + 5, 0xFFC6D2F5, true);
+            g.drawString(font, tr("show.summary", s.steps().size(), s.steps().isEmpty() ? 0 : s.ticks()[s.steps().size() - 1] / 20), viewX + 5, viewY + 5, 0xFFC6D2F5, true);
             return;
         }
         Ui.box(g, viewX - 1, viewY - 1, viewW + 2, viewH + 2, 0xFF050714, Ui.LINE);
         g.enableScissor(viewX, viewY, viewX + viewW, viewY + viewH);
-        boolean day = shown != null && shown.item() instanceof Firework w && !w.isBlank() && cache.computeIfAbsent(w, k -> Anim.of(k, 7)).smoky;
+        boolean day = shown != null && shown.item() instanceof Firework w && !w.isBlank() && cache.computeIfAbsent(w, k -> Anim.of(w, 7)).smoky;
         Sky.background(g, viewX, viewY, viewX + viewW, viewY + viewH, day);
         if (shown != null && shown.item() instanceof Firework f && !f.isBlank()) {
-            Anim a = cache.computeIfAbsent(f, k -> Anim.of(k, 7));
+            Anim a = cache.computeIfAbsent(f, k -> Anim.of(f, 7));
             SparkBatch batch = new SparkBatch(g.pose().last().pose(), 1, 0, 0, 0, -1, 0);
             Sky.single(batch, f, a, now, viewX, viewY, viewW, viewH);
             Sky.finish(batch);

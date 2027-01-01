@@ -34,7 +34,7 @@ public class ShowScreen extends Screen {
     private boolean loop, running, playing, sent;
     private int selected, scroll, timer;
     private long start;
-    private final Map<Firework, Anim> cache = new HashMap<>();
+    private final Map<Object, Anim> cache = new HashMap<>();
     private int panelX, panelW, viewX, viewY, viewW, viewH, listTop, rows;
 
     private ShowScreen(BlockPos pos, Show show, boolean running) {
@@ -98,7 +98,7 @@ public class ShowScreen extends Screen {
 
         // Barra de la lista
         int q = w - 4 * 20;
-        add(0, q / 3, "show.add_text", !full, Design.welcome());
+        add(0, q / 3, "show.add_text", !full, some && steps.get(selected).drones() ? Design.droneText("¡Hola!", 0x5CF2FF, 0xFF4FD8, 4) : Design.welcome());
         add(1, q / 3, "show.add_normal", !full, Shell.classic());
         add(2, q / 3, "show.add_ground", !full, Ground.preset(Ground.FOUNTAIN));
         icon(panelX + q, "×2", "show.copy", some && !full, () -> { steps.add(selected + 1, steps.get(selected)); selected++; });
@@ -110,11 +110,21 @@ public class ShowScreen extends Screen {
         if (some) {
             Show.Step s = steps.get(selected);
             int half = panelW / 2;
+            boolean chained = s.drones() && steps.subList(0, selected).stream().anyMatch(Show.Step::drones);
+            if (chained) {
+                Ui.Btn link = new Ui.Btn(panelX + w - 72, editTop + 40, 72, h, tr(s.apart() ? "show.apart" : "show.linked"), false, () -> !steps.get(selected).apart(), () -> {
+                    Show.Step p = steps.get(selected);
+                    steps.set(selected, new Show.Step(p.firework(), p.delay(), p.count(), p.spacing(), p.side(), !p.apart()));
+                    rebuildWidgets();
+                });
+                link.setTooltip(Tooltip.create(tr("show.linked.tip")));
+                addRenderableWidget(link);
+            }
             addRenderableWidget(new Ui.Btn(panelX, editTop, half - 2, h, tr("show.edit"), false, null, () -> design(selected, s.firework())));
             addRenderableWidget(new Ui.Slide(panelX + half, editTop, half - 2, h, 0, 40, s.delay(), v -> edit(v, null, null, null), v -> tr("show.delay", v / 2 + (v % 2 == 0 ? "" : ".5"))));
             addRenderableWidget(new Ui.Slide(panelX, editTop + 20, half - 2, h, 1, Show.MAX_COUNT, s.count(), v -> edit(null, v, null, null), v -> tr("show.count", v)));
             addRenderableWidget(new Ui.Slide(panelX + half, editTop + 20, half - 2, h, 2, 30, s.spacing(), v -> edit(null, null, v, null), v -> tr("show.spacing", v)));
-            addRenderableWidget(new Ui.Slide(panelX, editTop + 40, w, h, -60, 60, s.side(), v -> edit(null, null, null, v),
+            addRenderableWidget(new Ui.Slide(panelX, editTop + 40, chained ? w - 74 : w, h, -60, 60, s.side(), v -> edit(null, null, null, v),
                     v -> v == 0 ? tr("show.side.center") : tr(v < 0 ? "show.side.left" : "show.side.right", Math.abs(v))));
         }
 
@@ -162,7 +172,7 @@ public class ShowScreen extends Screen {
     private void edit(Integer delay, Integer count, Integer spacing, Integer side) {
         Show.Step s = steps.get(selected);
         steps.set(selected, new Show.Step(s.firework(), delay != null ? delay : s.delay(), count != null ? count : s.count(),
-                spacing != null ? spacing : s.spacing(), side != null ? side : s.side()));
+                spacing != null ? spacing : s.spacing(), side != null ? side : s.side(), s.apart()));
     }
 
     /** index nulo = paso nuevo después del elegido. */
@@ -170,7 +180,7 @@ public class ShowScreen extends Screen {
         DesignerScreen.open(f, this, done -> {
             if (index != null) {
                 Show.Step s = steps.get(index);
-                steps.set(index, new Show.Step(done, s.delay(), s.count(), s.spacing(), s.side()));
+                steps.set(index, new Show.Step(done, s.delay(), s.count(), s.spacing(), s.side(), s.apart()));
             } else {
                 int at = steps.isEmpty() ? 0 : selected + 1;
                 steps.add(at, new Show.Step(done, steps.isEmpty() ? 0 : 4, 1, 14, 0));
@@ -220,7 +230,7 @@ public class ShowScreen extends Screen {
         super.render(g, mx, my, pt);
         Show show = show();
         g.drawString(font, title, 8, 8, Ui.ACCENT, true);
-        int total = steps.isEmpty() ? 0 : show.launchTick(steps.size() - 1) / 20;
+        int total = steps.isEmpty() ? 0 : show.ticks()[steps.size() - 1] / 20;
         Component sum = tr("show.summary", steps.size(), total);
         g.drawString(font, sum, width - 8 - font.width(sum), 8, Ui.DIM, false);
         int tick = playing ? (int) ((Util.getMillis() - start) / 50) : -1;
@@ -235,10 +245,11 @@ public class ShowScreen extends Screen {
             Ui.fit(g, tr("show.empty2"), panelX + w / 2, listTop + 34, w - 8, Ui.DIM);
             return;
         }
+        int[] ticks = show.ticks();
         for (int r = 0; r < rows && scroll + r < steps.size(); r++) {
             int i = scroll + r, y = listTop + r * ROW_H;
             Show.Step s = steps.get(i);
-            int at = show.launchTick(i);
+            int at = ticks[i];
             boolean live = tick >= at && tick < at + 24, sel = i == selected, hover = inList(mx, my) && (my - listTop) / ROW_H == r;
             Ui.box(g, panelX, y, w - 5, ROW_H - 1, live ? 0xFF5B4420 : sel ? 0xFF33406B : hover ? Ui.ROW_HOVER : Ui.ROW, sel ? Ui.ACCENT : Ui.LINE);
             g.drawString(font, String.format("%d:%02d", at / 1200, at / 20 % 60), panelX + 4, y + 3, Ui.DIM, false);
@@ -249,6 +260,8 @@ public class ShowScreen extends Screen {
                 case Shell shell -> tr("shape." + shell.stars().get(0).shape()).copy().append(" ×" + shell.size());
                 case Ground ground -> tr("ground.type." + ground.type());
             };
+            // Una marca une las figuras que forman los mismos drones
+            if (s.drones() && show.leader(i) != i) name = Component.literal("↳ ").append(name);
             int room = w - 46 - (s.count() > 1 ? 20 : 0);
             g.drawString(font, font.plainSubstrByWidth(name.getString(), room), panelX + 41, y + 3, Ui.TEXT, false);
             if (s.count() > 1) g.drawString(font, "(" + s.count() + ")", panelX + w - 24, y + 3, Ui.ACCENT, false);
