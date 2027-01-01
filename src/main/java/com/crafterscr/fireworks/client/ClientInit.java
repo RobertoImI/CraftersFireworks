@@ -1,6 +1,9 @@
 package com.crafterscr.fireworks.client;
 
 import com.crafterscr.fireworks.CraftersFireworks;
+import com.crafterscr.fireworks.client.gui.DesignerScreen;
+import com.crafterscr.fireworks.client.render.SkyRenderer;
+import com.crafterscr.fireworks.registry.ModEntities;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
@@ -31,7 +34,7 @@ public class ClientInit {
     private void keys(RegisterKeyMappingsEvent event) { event.register(OPEN); }
 
     private void renderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(CraftersFireworks.ROCKET_ENTITY.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(ModEntities.TEXT_ROCKET.get(), ThrownItemRenderer::new);
     }
 
     private void tick(ClientTickEvent.Post event) {

@@ -4,7 +4,7 @@ Fuegos artificiales que escriben tus mensajes en el cielo.
 
 ## Compilar
 Necesitas Java 21. En esta carpeta: `gradlew build` (Windows) o `./gradlew build`.
-El mod queda en `build/libs/crafters_fireworks-1.3.0.jar`. Para probar directo: `gradlew runClient`.
+El mod queda en `build/libs/crafters_fireworks-1.4.1.jar`. Para probar directo: `gradlew runClient`.
 
 ## Uso
 - **H** o el objeto *Diseñador de fuegos artificiales*: abre el diseñador.
@@ -17,6 +17,10 @@ El mod queda en `build/libs/crafters_fireworks-1.3.0.jar`. Para probar directo: 
 - Cinco letras de píxel: Cúbica, Cúbica gruesa, Cúbica alta, Mini píxel y Gótica píxel, y chispas cuadradas opcionales.
 - Modo **Normal**: formas, 16 tintes, desvanecido, estela, parpadeo y hasta 7 estrellas. En ×1 crea cohetes de Minecraft auténticos; de ×2 a ×5 son versiones gigantes.
 - **Caja de espectáculos**: hasta 40 pasos con espera, cantidad, separación y posición. Empieza con el botón o con un pulso de redstone. Conserva su programa al romperla. Solo la edita quien la colocó, un operador o alguien en creativo.
+
+## Fuegos desde el suelo
+- Modo **Suelo**: fuente, bengala, cascada, molinete y candela romana, con dos colores, alto, ancho y duración.
+- Clic derecho en un bloque: se enciende ahí. También funcionan en dispensadores y en la caja de espectáculos.
 
 ## Dibujos
 - Modo **Dibujo**: cuadrícula de 16, 24 o 32. Clic izquierdo pinta, derecho borra, central toma un color.
@@ -31,6 +35,13 @@ El mod queda en `build/libs/crafters_fireworks-1.3.0.jar`. Para probar directo: 
 ## Rendimiento y ajustes
 - Cada jugador: *Mods > Crafters Fireworks > Configuración*, calidad alta, media o baja.
 - Servidor (`crafters_fireworks-server.toml`): quién usa las cajas, espectáculos a la vez, repetición y distancia de visión.
+
+## Carpetas del código
+- `registry`: registro de bloques, objetos, entidades, datos y pestaña creativa.
+- `block`, `item`, `entity`: lo que existe en el mundo.
+- `firework`: qué es cada fuego artificial; `firework/animation`: cómo se mueve. No dependen de Minecraft.
+- `network`: un archivo por mensaje. `storage`: guardar y leer. `util`: materiales y conversión a cohetes de Minecraft.
+- `client/gui`: pantallas. `client/render`: dibujo en el cielo. `client/library`: diseños guardados e imágenes.
 
 El mod debe estar en el servidor y en todos los jugadores.
 
