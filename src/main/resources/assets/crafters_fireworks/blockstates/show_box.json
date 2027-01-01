@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "crafters_fireworks:block/show_box"
+    },
+    "facing=east": {
+      "model": "crafters_fireworks:block/show_box",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "crafters_fireworks:block/show_box",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "crafters_fireworks:block/show_box",
+      "y": 270
+    }
+  }
+}

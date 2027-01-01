@@ -1,0 +1,106 @@
+package com.crafterscr.fireworks.client;
+
+import com.crafterscr.fireworks.Vanilla;
+import com.crafterscr.fireworks.core.Anim;
+import com.crafterscr.fireworks.core.Design;
+import com.crafterscr.fireworks.core.Firework;
+import com.crafterscr.fireworks.core.Shell;
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+/** Explosiones de texto activas en el mundo. */
+public final class SkyRenderer {
+    private static final int MAX_ACTIVE = 48;
+    private static final List<Active> ACTIVE = new ArrayList<>();
+    private static ClientLevel level;
+
+    private static final class Active {
+        Anim burst;
+        boolean twinkle;
+        Vec3 pos, right, up, look;
+        int age, nextPop;
+    }
+
+    private SkyRenderer() { }
+
+    public static void explode(Firework fw, double x, double y, double z, float yaw) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || fw.isBlank()) return;
+        if (fw instanceof Shell s && s.size() == 1) {
+            // Tamaño original: la explosión auténtica de Minecraft, con sus propios sonidos
+            mc.level.createFireworks(x, y, z, 0, 0, 0, Vanilla.toFireworks(s).explosions());
+            return;
+        }
+        CreeperFace.load();
+        if (mc.level != level) { ACTIVE.clear(); level = mc.level; }
+        Active a = new Active();
+        a.burst = Anim.of(fw, mc.level.random.nextLong());
+        boolean face = !(fw instanceof Design d) || d.faceViewer();
+        a.twinkle = fw instanceof Design d2 ? d2.twinkle() : ((Shell) fw).stars().stream().anyMatch(Shell.Star::twinkle);
+        a.pos = new Vec3(x, y, z);
+        Vec3 look = a.pos.subtract(mc.gameRenderer.getMainCamera().getPosition());
+        boolean vertical = look.x * look.x + look.z * look.z < 1;
+        if (!face || vertical) {
+            double r = Math.toRadians(face ? mc.gameRenderer.getMainCamera().getYRot() : yaw);
+            look = new Vec3(-Math.sin(r), 0, Math.cos(r));
+        }
+        a.look = look.normalize();
+        a.right = new Vec3(-a.look.z, 0, a.look.x).normalize();
+        a.up = a.right.cross(a.look);
+        if (ACTIVE.size() >= MAX_ACTIVE) ACTIVE.remove(0);
+        ACTIVE.add(a);
+        sound(a, !(fw instanceof Design d3) || d3.reveal() == Design.BURST ? SoundEvents.FIREWORK_ROCKET_LARGE_BLAST : SoundEvents.FIREWORK_ROCKET_BLAST, 20F, 1F);
+    }
+
+    private static void sound(Active a, SoundEvent s, float volume, float pitch) {
+        level.playLocalSound(a.pos.x, a.pos.y, a.pos.z, s, SoundSource.AMBIENT, volume, pitch, true);
+    }
+
+    static void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != level) { ACTIVE.clear(); level = mc.level; }
+        if (level == null || mc.isPaused()) return;
+        for (Active a : ACTIVE) {
+            a.age++;
+            boolean pop = false;
+            while (a.nextPop < a.burst.pops.size() && a.burst.pops.get(a.nextPop) <= a.age) { pop |= a.burst.pops.get(a.nextPop) > 0; a.nextPop++; }
+            if (pop) sound(a, SoundEvents.FIREWORK_ROCKET_BLAST, 8F, 1.15F + level.random.nextFloat() * .35F);
+            if (a.age == 20 && a.twinkle) sound(a, SoundEvents.FIREWORK_ROCKET_TWINKLE, 20F, 1F);
+        }
+        ACTIVE.removeIf(a -> a.age > a.burst.life);
+    }
+
+    static void render(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty()) return;
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        Vec3 cam = event.getCamera().getPosition();
+        Vector3f left = event.getCamera().getLeftVector(), up = event.getCamera().getUpVector();
+        SparkBatch batch = new SparkBatch(new Matrix4f(), -left.x(), -left.y(), -left.z(), up.x(), up.y(), up.z());
+        for (Active a : ACTIVE) {
+            batch.pixel = a.burst.pixel;
+            float cx = (float) (a.pos.x - cam.x), cy = (float) (a.pos.y - cam.y), cz = (float) (a.pos.z - cam.z);
+            float rx = (float) a.right.x, rz = (float) a.right.z, ux = (float) a.up.x, uy = (float) a.up.y, uz = (float) a.up.z;
+            float lx = (float) a.look.x, ly = (float) a.look.y, lz = (float) a.look.z;
+            a.burst.render(a.age + partial, (x, y, z, drop, size, rgb, bright, core) ->
+                    batch.spark(cx + rx * x + ux * y + lx * z, cy + uy * y + ly * z - drop, cz + rz * x + uz * y + lz * z, size, rgb, bright, core));
+        }
+        var stack = RenderSystem.getModelViewStack();
+        stack.pushMatrix();
+        stack.identity();
+        stack.mul(event.getModelViewMatrix());
+        RenderSystem.applyModelViewMatrix();
+        batch.draw(true);
+        stack.popMatrix();
+        RenderSystem.applyModelViewMatrix();
+    }
+}
