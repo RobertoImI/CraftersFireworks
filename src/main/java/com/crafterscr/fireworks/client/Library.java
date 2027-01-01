@@ -24,7 +24,7 @@ import net.minecraft.nbt.NbtIo;
  */
 final class Library {
     private static final String PREFIX = "CFW1:", EXT = ".txt";
-    private static final Pattern CODE = Pattern.compile(PREFIX + "([A-Za-z0-9+/=\\s]+)");
+    private static final Pattern CODE = Pattern.compile(PREFIX + "([A-Za-z0-9+/=]+)");
     private static final int MAX_CHARS = 300_000;
 
     /** item es un Firework o un Show. */
@@ -96,7 +96,7 @@ final class Library {
         Matcher m = CODE.matcher(text.length() > MAX_CHARS ? "" : text);
         if (!m.find()) throw new IOException("no hay un código");
         try {
-            byte[] data = Base64.getDecoder().decode(m.group(1).replaceAll("\\s", ""));
+            byte[] data = Base64.getDecoder().decode(m.group(1));
             CompoundTag t = NbtIo.readCompressed(new ByteArrayInputStream(data), NbtAccounter.create(4_000_000L));
             String name = clean(t.getString("name"));
             if (t.contains("show")) return new Entry(name, DesignData.showFromTag(t.getCompound("show")));

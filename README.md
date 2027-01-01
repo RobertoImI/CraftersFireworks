@@ -1,10 +1,10 @@
-# Crafters Fireworks (NeoForge 1.21.1)
+# Crafters Fireworks (Minecraft 1.21.1, NeoForge 21.1.219 o superior)
 
 Fuegos artificiales que escriben tus mensajes en el cielo.
 
 ## Compilar
 Necesitas Java 21. En esta carpeta: `gradlew build` (Windows) o `./gradlew build`.
-El mod queda en `build/libs/crafters_fireworks-1.1.0.jar`. Para probar directo: `gradlew runClient`.
+El mod queda en `build/libs/crafters_fireworks-1.2.0.jar`. Para probar directo: `gradlew runClient`.
 
 ## Uso
 - **H** o el objeto *Diseñador de fuegos artificiales*: abre el diseñador.

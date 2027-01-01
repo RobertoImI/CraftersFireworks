@@ -88,8 +88,6 @@
   "crafters_fireworks.spark.1": "Square",
   "crafters_fireworks.box.example": "Show Box (example)",
   "crafters_fireworks.box.new_year": "Show: New Year 2027",
-  "crafters_fireworks.box.classic": "Show: Classic",
-  "crafters_fireworks.box.christmas": "Show: Christmas",
   "crafters_fireworks.box.locked": "Only the owner can change this box",
   "crafters_fireworks.show.title": "Show box",
   "crafters_fireworks.show.add_text": "+ Text",

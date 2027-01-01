@@ -103,6 +103,7 @@ public class DesignerScreen extends Screen {
     /** Si no es nulo, la pantalla edita un paso de un espectáculo. */
     private final Consumer<Firework> onSave;
     private final Screen parent;
+    private final Runnable restore;
     private Firework design;
     private Anim burst;
     private long start;
@@ -114,19 +115,38 @@ public class DesignerScreen extends Screen {
     /** Lugar de la vista previa: todo el lado izquierdo, o un recuadro pequeño mientras se dibuja. */
     private int showX, showY, showW, showH;
 
-    private DesignerScreen(Screen parent, Consumer<Firework> onSave) {
+    private DesignerScreen(Screen parent, Consumer<Firework> onSave, Runnable restore) {
         super(Component.translatable(onSave == null ? "crafters_fireworks.title" : "crafters_fireworks.title.step"));
         this.parent = parent;
         this.onSave = onSave;
+        this.restore = restore;
     }
 
     public static void open(Firework from) { open(from, null, null); }
 
     static void open(Firework from, Screen parent, Consumer<Firework> onSave) {
         if (draft == null) load();
+        Runnable restore = onSave == null ? null : snapshot();
         if (from != null) set(from);
         CreeperFace.load();
-        Minecraft.getInstance().setScreen(new DesignerScreen(parent, onSave));
+        Minecraft.getInstance().setScreen(new DesignerScreen(parent, onSave, restore));
+    }
+
+    /** Editar un paso de un espectáculo no debe cambiar el diseño que el jugador tenía a medias. */
+    private static Runnable snapshot() {
+        Design text = textDraft.build(), art = artDraft.build();
+        Shell stars = shell.build();
+        boolean wasNormal = normal, wasDrawing = drawing;
+        return () -> {
+            textDraft = new Draft(text);
+            artDraft = new Draft(art);
+            shell = new ShellDraft(stars);
+            normal = wasNormal;
+            drawing = wasDrawing;
+            draft = drawing ? artDraft : textDraft;
+            star = 0;
+            fixTab();
+        };
     }
 
     private static void set(Firework f) {
@@ -180,7 +200,10 @@ public class DesignerScreen extends Screen {
     }
 
     @Override
-    public void onClose() { minecraft.setScreen(parent); }
+    public void onClose() {
+        if (restore != null) restore.run();
+        minecraft.setScreen(parent);
+    }
 
     private static Component tr(String key, Object... args) { return Component.translatable("crafters_fireworks." + key, args); }
 
@@ -227,6 +250,8 @@ public class DesignerScreen extends Screen {
         int by = height - 25, bw = viewW / 3;
         addRenderableWidget(new Ui.Btn(viewX, by, bw - 3, 19, tr("launch"), false, null, this::replay));
         Ui.Btn sky = new Ui.Btn(viewX + bw, by, bw - 3, 19, tr("sky"), false, null, this::inSky);
+        // Desde un espectáculo no: salir al mundo cerraría la caja y se perderían los cambios
+        sky.active = onSave == null;
         sky.setTooltip(Tooltip.create(tr("sky.tip")));
         addRenderableWidget(sky);
         Ui.Btn hand = new Ui.Btn(viewX + bw * 2, by, viewW - bw * 2, 19, tr("hand"), false, null, this::fromHand);

@@ -49,8 +49,6 @@ public final class FireworkFont {
         return g != null ? g : glyphs.get(cp == 160 ? 32 : (int) '?');
     }
 
-    public boolean has(int cp) { return glyphs.containsKey(cp); }
-
     public static synchronized FireworkFont get(int i) {
         if (CACHE[i] == null) {
             try (InputStream raw = FireworkFont.class.getResourceAsStream("/fireworkfonts/" + FILES[i] + ".bin")) {

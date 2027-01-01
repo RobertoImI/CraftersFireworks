@@ -73,7 +73,7 @@ public final class Burst extends Anim {
                             default -> 0;
                         };
                         if (d.reveal() == Design.LETTERS) pops.add(delay);
-                        emit(d, r, g, grid, step, pen, base, unit, maxW, totalH, i, colors.get(i), delay, lines.size());
+                        emit(d, r, g, grid, step, pen, base, unit, maxW, i, colors.get(i), delay, lines.size());
                         maxDelay = Math.max(maxDelay, delay);
                         letter++;
                     }
@@ -136,14 +136,14 @@ public final class Burst extends Anim {
         return step;
     }
 
-    private void emit(Design d, Random r, FireworkFont.Glyph g, boolean grid, float step, float pen, float base, float unit, float maxW, float totalH,
+    private void emit(Design d, Random r, FireworkFont.Glyph g, boolean grid, float step, float pen, float base, float unit, float maxW,
                       int line, int color, float delay, int lineCount) {
         float cap = d.size() / unit;
         // Grosor: mover el borde hacia dentro o hacia fuera
         float edge = new float[]{.055f, .028f, 0f, -.03f, -.06f}[d.weight() - 1] * cap;
         List<float[]> pts = new ArrayList<>();
-        if (grid) cells(g, step, 0, pts);
-        else if (d.hollow()) contour(g, step * .92f, edge, pts);
+        if (d.hollow()) contour(g, step * .92f, grid ? 0 : edge, pts);
+        else if (grid) cells(g, step, 0, pts);
         else fill(g, step, edge, pts);
         int solid = pts.size();
         if (d.outline() && grid) cells(g, step, 1, pts);

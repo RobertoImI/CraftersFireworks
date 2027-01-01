@@ -7,12 +7,15 @@ import com.crafterscr.fireworks.core.Firework;
 import com.crafterscr.fireworks.core.Shell;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
@@ -22,6 +25,11 @@ import org.joml.Vector3f;
 public final class SkyRenderer {
     private static final int MAX_ACTIVE = 48;
     private static final List<Active> ACTIVE = new ArrayList<>();
+    /** Animaciones recientes: varios cohetes iguales comparten una, y así no hay tirones al explotar juntos. */
+    private static final Map<Firework, Anim> RECENT = new LinkedHashMap<>(32, .75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Firework, Anim> eldest) { return size() > 24; }
+    };
     private static ClientLevel level;
 
     private static final class Active {
@@ -44,7 +52,7 @@ public final class SkyRenderer {
         CreeperFace.load();
         if (mc.level != level) { ACTIVE.clear(); level = mc.level; }
         Active a = new Active();
-        a.burst = Anim.of(fw, mc.level.random.nextLong());
+        a.burst = RECENT.computeIfAbsent(fw, k -> Anim.of(k, k.hashCode()));
         boolean face = !(fw instanceof Design d) || d.faceViewer();
         a.twinkle = fw instanceof Design d2 ? d2.twinkle() : ((Shell) fw).stars().stream().anyMatch(Shell.Star::twinkle);
         a.pos = new Vec3(x, y, z);
@@ -87,6 +95,8 @@ public final class SkyRenderer {
         Vector3f left = event.getCamera().getLeftVector(), up = event.getCamera().getUpVector();
         SparkBatch batch = new SparkBatch(new Matrix4f(), -left.x(), -left.y(), -left.z(), up.x(), up.y(), up.z());
         for (Active a : ACTIVE) {
+            double reach = (a.burst.width + a.burst.height + a.burst.margin * 4) * 1.5 + 70;
+            if (!event.getFrustum().isVisible(AABB.ofSize(a.pos, reach, reach, reach))) continue;
             batch.pixel = a.burst.pixel;
             float cx = (float) (a.pos.x - cam.x), cy = (float) (a.pos.y - cam.y), cz = (float) (a.pos.z - cam.z);
             float rx = (float) a.right.x, rz = (float) a.right.z, ux = (float) a.up.x, uy = (float) a.up.y, uz = (float) a.up.z;

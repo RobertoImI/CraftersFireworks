@@ -15,7 +15,7 @@ Fuegos artificiales que escriben tus mensajes en el cielo, con diseñador y vist
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"
-    versionRange="[21.1.0,)"
+    versionRange="[${neo_version},)"
     ordering="NONE"
     side="BOTH"
 
