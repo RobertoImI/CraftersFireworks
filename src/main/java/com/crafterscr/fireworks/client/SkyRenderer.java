@@ -1,5 +1,6 @@
 package com.crafterscr.fireworks.client;
 
+import com.crafterscr.fireworks.Config;
 import com.crafterscr.fireworks.Vanilla;
 import com.crafterscr.fireworks.core.Anim;
 import com.crafterscr.fireworks.core.Design;
@@ -10,6 +11,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -26,9 +29,9 @@ public final class SkyRenderer {
     private static final int MAX_ACTIVE = 48;
     private static final List<Active> ACTIVE = new ArrayList<>();
     /** Animaciones recientes: varios cohetes iguales comparten una, y así no hay tirones al explotar juntos. */
-    private static final Map<Firework, Anim> RECENT = new LinkedHashMap<>(32, .75F, true) {
+    private static final Map<Firework, CompletableFuture<Anim>> RECENT = new LinkedHashMap<>(32, .75F, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<Firework, Anim> eldest) { return size() > 24; }
+        protected boolean removeEldestEntry(Map.Entry<Firework, CompletableFuture<Anim>> eldest) { return size() > 24; }
     };
     private static ClientLevel level;
 
@@ -41,6 +44,18 @@ public final class SkyRenderer {
 
     private SkyRenderer() { }
 
+    /** Calcula la animación en segundo plano. Se llama cuando sale el cohete. */
+    public static void prepare(Firework fw) {
+        if (fw.isBlank() || fw instanceof Shell s && s.size() == 1) return;
+        CreeperFace.load();
+        RECENT.computeIfAbsent(fw, k -> CompletableFuture.supplyAsync(() -> Anim.of(k, k.hashCode()), Util.backgroundExecutor()));
+    }
+
+    private static Anim animation(Firework fw) {
+        prepare(fw);
+        return RECENT.get(fw).join();
+    }
+
     public static void explode(Firework fw, double x, double y, double z, float yaw) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || fw.isBlank()) return;
@@ -49,10 +64,9 @@ public final class SkyRenderer {
             mc.level.createFireworks(x, y, z, 0, 0, 0, Vanilla.toFireworks(s).explosions());
             return;
         }
-        CreeperFace.load();
         if (mc.level != level) { ACTIVE.clear(); level = mc.level; }
         Active a = new Active();
-        a.burst = RECENT.computeIfAbsent(fw, k -> Anim.of(k, k.hashCode()));
+        a.burst = animation(fw);
         boolean face = !(fw instanceof Design d) || d.faceViewer();
         a.twinkle = fw instanceof Design d2 ? d2.twinkle() : ((Shell) fw).stars().stream().anyMatch(Shell.Star::twinkle);
         a.pos = new Vec3(x, y, z);
@@ -93,16 +107,27 @@ public final class SkyRenderer {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 cam = event.getCamera().getPosition();
         Vector3f left = event.getCamera().getLeftVector(), up = event.getCamera().getUpVector();
+        Config.Quality quality = Config.QUALITY.get();
+        // Con demasiadas explosiones a la vez se aligeran los adornos, nunca el texto ni los dibujos
+        int load = 0;
+        for (Active a : ACTIVE) load += a.burst.weight;
+        int crowd = Math.min(3, 1 + load / quality.budget);
+        int trail = quality == Config.Quality.LOW ? 0 : quality == Config.Quality.MEDIUM || crowd > 1 ? 1 : 2;
+        int extra = Math.max(crowd, quality == Config.Quality.LOW ? 2 : 1);
+        float zoom = event.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2F;
         SparkBatch batch = new SparkBatch(new Matrix4f(), -left.x(), -left.y(), -left.z(), up.x(), up.y(), up.z());
         for (Active a : ACTIVE) {
             double reach = (a.burst.width + a.burst.height + a.burst.margin * 4) * 1.5 + 70;
             if (!event.getFrustum().isVisible(AABB.ofSize(a.pos, reach, reach, reach))) continue;
+            // Tamaño de una chispa en la pantalla: si no llega a un píxel, se juntan varias en una
+            double pixels = a.burst.grain * zoom / Math.max(1, a.pos.distanceTo(cam));
+            int far = pixels >= quality.minPixels ? 1 : pixels >= quality.minPixels * .6 ? 2 : 3;
             batch.pixel = a.burst.pixel;
             float cx = (float) (a.pos.x - cam.x), cy = (float) (a.pos.y - cam.y), cz = (float) (a.pos.z - cam.z);
             float rx = (float) a.right.x, rz = (float) a.right.z, ux = (float) a.up.x, uy = (float) a.up.y, uz = (float) a.up.z;
             float lx = (float) a.look.x, ly = (float) a.look.y, lz = (float) a.look.z;
             a.burst.render(a.age + partial, (x, y, z, drop, size, rgb, bright, core) ->
-                    batch.spark(cx + rx * x + ux * y + lx * z, cy + uy * y + ly * z - drop, cz + rz * x + uz * y + lz * z, size, rgb, bright, core));
+                    batch.spark(cx + rx * x + ux * y + lx * z, cy + uy * y + ly * z - drop, cz + rz * x + uz * y + lz * z, size, rgb, bright, core), far, Math.max(far, extra), trail);
         }
         var stack = RenderSystem.getModelViewStack();
         stack.pushMatrix();

@@ -4,7 +4,7 @@ Fuegos artificiales que escriben tus mensajes en el cielo.
 
 ## Compilar
 Necesitas Java 21. En esta carpeta: `gradlew build` (Windows) o `./gradlew build`.
-El mod queda en `build/libs/crafters_fireworks-1.2.0.jar`. Para probar directo: `gradlew runClient`.
+El mod queda en `build/libs/crafters_fireworks-1.3.0.jar`. Para probar directo: `gradlew runClient`.
 
 ## Uso
 - **H** o el objeto *Diseñador de fuegos artificiales*: abre el diseñador.
@@ -27,6 +27,10 @@ El mod queda en `build/libs/crafters_fireworks-1.2.0.jar`. Para probar directo: 
 - **Mis diseños** (diseñador) y **Mis espectáculos** (caja): guardar con nombre, cargar y borrar.
 - Exportar: *Copiar código* o enviar el archivo. Importar: *Pegar código* o arrastrar el archivo a la ventana.
 - Los archivos están en la carpeta del juego, en `crafters_fireworks/disenos` y `crafters_fireworks/espectaculos`.
+
+## Rendimiento y ajustes
+- Cada jugador: *Mods > Crafters Fireworks > Configuración*, calidad alta, media o baja.
+- Servidor (`crafters_fireworks-server.toml`): quién usa las cajas, espectáculos a la vez, repetición y distancia de visión.
 
 El mod debe estar en el servidor y en todos los jugadores.
 

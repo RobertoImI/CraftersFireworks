@@ -20,7 +20,20 @@ public abstract class Anim {
     /** Momentos en que suenan los estallidos pequeños. */
     public final List<Float> pops = new ArrayList<>();
 
-    public abstract void render(float age, Sink sink);
+    /** Separación entre chispas, en bloques: sirve para saber si desde lejos se distinguen. */
+    public float grain;
+    /** Cuánto cuesta dibujarla, en chispas aproximadas. */
+    public int weight;
+
+    /**
+     * @param skip dibuja una de cada skip chispas de la figura, más grandes para que cubran lo mismo (1 = todas)
+     * @param skipExtra lo mismo para los adornos
+     * @param trail 0 = sin estelas, 1 = la mitad, 2 = completas
+     */
+    public abstract void render(float age, Sink sink, int skip, int skipExtra, int trail);
+
+    /** Con todo el detalle. */
+    public final void render(float age, Sink sink) { render(age, sink, 1, 1, 2); }
 
     public static Anim of(Firework f, long seed) {
         return f instanceof Design d ? new Burst(d, seed) : new ShellBurst((Shell) f, seed);

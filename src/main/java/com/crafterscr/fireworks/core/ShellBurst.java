@@ -34,6 +34,9 @@ public final class ShellBurst extends Anim {
         width = height = reach * 2 * scale;
         life = 62;
         settled = 12;
+        grain = .3f * scale;
+        // Cada chispa con estela dibuja varias más detrás
+        for (P p : points) weight += p.trail ? 7 : 1;
         if (s.stars().size() > 1) pops.add(3f);
     }
 
@@ -103,21 +106,24 @@ public final class ShellBurst extends Anim {
     }
 
     @Override
-    public void render(float age, Sink sink) {
+    public void render(float age, Sink sink, int skip, int skipExtra, int trail) {
         if (age < 5) sink.spark(0, 0, 0, 0, scale * 5f, Burst.mix(flash, 0xFFFFFF, .6f), (1 - age / 5) * .8f, 0);
-        for (P p : points) {
+        int every = Math.max(skip, skipExtra);
+        float grow = Burst.GROWTH[every];
+        for (int i = 0; i < points.size(); i += every) {
+            P p = points.get(i);
             if (age > p.life) continue;
-            if (p.trail)
-                for (float b = 3.5f; b < Math.min(age, p.life / 3); b += 2) {
+            if (p.trail && trail > 0)
+                for (float b = 3.5f; b < Math.min(age, p.life / 3); b += trail == 2 ? 2 : 4) {
                     float ghost = age - b + p.life * .5f;
-                    if (ghost < p.life) draw(p, b, ghost, .26f, sink);
+                    if (ghost < p.life) draw(p, b, ghost, .26f, grow, sink);
                 }
             // Al abrirse hay muchas chispas juntas: se atenúan para que no se vea todo blanco
-            draw(p, age, age, Math.min(1, .35f + age * .07f), sink);
+            draw(p, age, age, Math.min(1, .35f + age * .07f), grow, sink);
         }
     }
 
-    private void draw(P p, float at, float age, float mul, Sink sink) {
+    private void draw(P p, float at, float age, float mul, float grow, Sink sink) {
         if (p.twinkle && age > p.life / 3 && ((int) ((age + p.life) / 3) & 1) != 0) return;
         float d = (1 - (float) Math.pow(DRAG, at)) / (1 - DRAG);
         float drop = .004f * (at - d) / (1 - DRAG) * (.5f + scale * .5f);
@@ -126,6 +132,6 @@ public final class ShellBurst extends Anim {
         int c = p.fade >= 0 && age > half ? Burst.mix(p.color, p.fade, (age - half) / 8f) : p.color;
         // Un poco más claro que el tinte, porque las chispas brillan
         c = Burst.mix(c, 0xFFFFFF, .04f + Math.max(0, .35f - at * .06f));
-        sink.spark(p.vx * d * scale, p.vy * d * scale, p.vz * d * scale, drop, (.30f + p.seed * .16f) * (.45f + scale * .55f), c, bright, mul > .3f ? .12f : 0);
+        sink.spark(p.vx * d * scale, p.vy * d * scale, p.vz * d * scale, drop, (.30f + p.seed * .16f) * (.45f + scale * .55f) * grow, c, bright, mul > .3f ? .12f : 0);
     }
 }

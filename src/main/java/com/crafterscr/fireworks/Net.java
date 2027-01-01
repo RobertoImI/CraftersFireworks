@@ -67,7 +67,7 @@ public final class Net {
         if (!player.isAlive() || player.distanceToSqr(p.pos().getX() + .5, p.pos().getY() + .5, p.pos().getZ() + .5) > 100) return;
         if (player.level().getBlockEntity(p.pos()) instanceof ShowBoxBlockEntity box && box.canEdit(player)) {
             box.setShow(p.show());
-            if (p.action() == 1) box.start();
+            if (p.action() == 1 && !box.start()) player.displayClientMessage(Component.translatable("crafters_fireworks.show.too_many"), true);
             if (p.action() == 2) box.stop();
         }
     }

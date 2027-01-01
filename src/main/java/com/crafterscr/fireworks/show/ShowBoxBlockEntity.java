@@ -1,10 +1,14 @@
 package com.crafterscr.fireworks.show;
 
+import com.crafterscr.fireworks.Config;
 import com.crafterscr.fireworks.CraftersFireworks;
 import com.crafterscr.fireworks.DesignData;
 import com.crafterscr.fireworks.TextRocketEntity;
 import com.crafterscr.fireworks.core.Show;
+import java.util.Collections;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
@@ -18,6 +22,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class ShowBoxBlockEntity extends BlockEntity {
+    /** Cajas en marcha en el servidor, para respetar el límite. */
+    private static final Set<ShowBoxBlockEntity> RUNNING = Collections.newSetFromMap(new WeakHashMap<>());
+
     private Show show = Show.EMPTY;
     private UUID owner;
     /** Ticks desde el inicio, o -1 si está detenido. */
@@ -39,19 +46,35 @@ public class ShowBoxBlockEntity extends BlockEntity {
 
     public void setOwner(UUID id) { owner = id; setChanged(); }
 
-    /** Solo quien la colocó, un operador o alguien en creativo puede cambiarla. */
+    /** Un operador o alguien en creativo; también quien la colocó, si el servidor lo permite. */
     public boolean canEdit(Player p) {
-        return p.getAbilities().instabuild || p.hasPermissions(2) || p.getUUID().equals(owner);
+        return p.getAbilities().instabuild || p.hasPermissions(2)
+                || Config.BOX_ACCESS.get() == Config.BoxAccess.OWNER && p.getUUID().equals(owner);
     }
 
-    public void start() {
-        if (show.steps().isEmpty()) return;
+    /** Devuelve false si ya hay demasiados espectáculos en marcha. */
+    public boolean start() {
+        if (show.steps().isEmpty()) return true;
+        if (!RUNNING.contains(this) && RUNNING.size() >= Config.MAX_SHOWS.get()) return false;
+        RUNNING.add(this);
         time = 0;
         next = 0;
         countdown = show.timer() * 20;
+        return true;
     }
 
-    public void stop() { time = -1; countdown = 0; }
+    public void stop() {
+        time = -1;
+        countdown = 0;
+        RUNNING.remove(this);
+    }
+
+    /** Al romper la caja o descargarse su zona deja de contar. */
+    @Override
+    public void setRemoved() {
+        RUNNING.remove(this);
+        super.setRemoved();
+    }
 
     public static void tick(Level level, BlockPos pos, BlockState state, ShowBoxBlockEntity box) {
         if (box.time < 0) return;
@@ -70,7 +93,7 @@ public class ShowBoxBlockEntity extends BlockEntity {
         box.time++;
         if (box.next >= box.show.steps().size()) {
             // Al repetir se deja una pausa para que terminen las últimas explosiones
-            if (!box.show.loop()) box.stop();
+            if (!box.show.loop() || !Config.ALLOW_LOOP.get()) box.stop();
             else if (box.time > box.show.launchTick(box.show.steps().size() - 1) + 100) {
                 // Las repeticiones no vuelven a esperar el temporizador
                 box.time = 0;

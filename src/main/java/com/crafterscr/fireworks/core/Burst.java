@@ -1,7 +1,9 @@
 package com.crafterscr.fireworks.core;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -19,6 +21,9 @@ public final class Burst extends Anim {
 
     private static final float GROW = 16, FADE = 34;
     private static final int MAX_POINTS = 4200;
+    private static final float SETTLED = 1 - (float) Math.pow(2, -9);
+    /** Cuánto crece cada chispa al dibujar 1 de cada 1, 2, 3 o 4. */
+    static final float[] GROWTH = {1f, 1f, 1.41f, 1.73f, 2f};
 
     public final Design design;
     private final float radius;
@@ -61,6 +66,7 @@ public final class Burst extends Anim {
         for (int attempt = 0; attempt < 6; attempt++) {
             points.clear();
             pops.clear();
+            Map<FireworkFont.Glyph, Traced> known = new HashMap<>();
             maxDelay = 0;
             int letter = 0;
             for (int i = 0; i < lines.size(); i++) {
@@ -73,7 +79,7 @@ public final class Burst extends Anim {
                             default -> 0;
                         };
                         if (d.reveal() == Design.LETTERS) pops.add(delay);
-                        emit(d, r, g, grid, step, pen, base, unit, maxW, i, colors.get(i), delay, lines.size());
+                        emit(d, r, g, known, grid, step, pen, base, unit, maxW, i, colors.get(i), delay, lines.size());
                         maxDelay = Math.max(maxDelay, delay);
                         letter++;
                     }
@@ -96,6 +102,8 @@ public final class Burst extends Anim {
         this.textEnd = maxDelay + GROW + d.hold() * 20f;
         addExtras(d, r, maxDelay);
         this.life = textEnd + FADE + 14;
+        this.grain = spacing;
+        this.weight = points.size();
     }
 
     private static int totalLetters(List<String> l) { int n = 0; for (String s : l) n += s.length(); return Math.max(1, n); }
@@ -136,18 +144,15 @@ public final class Burst extends Anim {
         return step;
     }
 
-    private void emit(Design d, Random r, FireworkFont.Glyph g, boolean grid, float step, float pen, float base, float unit, float maxW,
+    private void emit(Design d, Random r, FireworkFont.Glyph g, Map<FireworkFont.Glyph, Traced> known, boolean grid, float step, float pen, float base, float unit, float maxW,
                       int line, int color, float delay, int lineCount) {
         float cap = d.size() / unit;
         // Grosor: mover el borde hacia dentro o hacia fuera
         float edge = new float[]{.055f, .028f, 0f, -.03f, -.06f}[d.weight() - 1] * cap;
-        List<float[]> pts = new ArrayList<>();
-        if (d.hollow()) contour(g, step * .92f, grid ? 0 : edge, pts);
-        else if (grid) cells(g, step, 0, pts);
-        else fill(g, step, edge, pts);
-        int solid = pts.size();
-        if (d.outline() && grid) cells(g, step, 1, pts);
-        else if (d.outline()) contour(g, step * .95f, edge - step * 1.75f, pts);
+        // Una letra repetida usa los mismos puntos: no hay que volver a calcularlos
+        Traced traced = known.computeIfAbsent(g, k -> trace(d, k, grid, step, edge));
+        List<float[]> pts = traced.pts();
+        int solid = traced.solid();
         float cx = pen + g.adv / 2f, cy = base - cap * .45f;
         for (int k = 0; k < pts.size(); k++) {
             float lx = pen + pts.get(k)[0], ly = base + pts.get(k)[1];
@@ -168,6 +173,20 @@ public final class Burst extends Anim {
             }
             points.add(p);
         }
+    }
+
+    /** Puntos de una letra; los primeros son el relleno y los demás el contorno. */
+    private record Traced(List<float[]> pts, int solid) { }
+
+    private static Traced trace(Design d, FireworkFont.Glyph g, boolean grid, float step, float edge) {
+        List<float[]> pts = new ArrayList<>();
+        if (d.hollow()) contour(g, step * .92f, grid ? 0 : edge, pts);
+        else if (grid) cells(g, step, 0, pts);
+        else fill(g, step, edge, pts);
+        int solid = pts.size();
+        if (d.outline() && grid) cells(g, step, 1, pts);
+        else if (d.outline()) contour(g, step * .95f, edge - step * 1.75f, pts);
+        return new Traced(pts, solid);
     }
 
     /** Una chispa en el centro de cada celda. border = 1: las celdas vacías que rodean la letra. */
@@ -311,44 +330,48 @@ public final class Burst extends Anim {
     public int count() { return points.size(); }
 
     @Override
-    public void render(float age, Sink sink) {
+    public void render(float age, Sink sink, int skip, int skipExtra, int trail) {
         // Destello inicial
         if (age < 7 && design.reveal() == Design.BURST) {
             float f = 1 - age / 7f;
             float s = Math.max(margin * 2.4f, radius * 1.1f);
             sink.spark(0, 0, 0, 0, s * (1.2f - f * .4f), mix(design.colors().get(0), 0xFFFFFF, .55f), f * f * .8f, 0);
         }
-        for (P p : points) {
+        for (int i = 0; i < points.size(); i++) {
+            P p = points.get(i);
+            int every = p.kind <= 1 ? skip : skipExtra;
+            if (every > 1 && i % every != 0) continue;
+            float grow = GROWTH[every];
             float a = age - p.delay;
             if (a < 0) continue;
             float end = p.kind <= 1 || p.kind == 3 ? textEnd + p.stagger : p.delay + (p.kind == 5 ? 30 : 16) + p.stagger;
             float fade = p.kind == 5 ? 48 : p.kind == 2 ? 24 : p.kind == 4 ? 16 : FADE;
             boolean moving = a < 18 || age > end;
-            draw(p, age, a, end, fade, 1f, 0, sink);
-            if (design.trail() && moving || p.kind == 5) {
+            draw(p, age, a, end, fade, 1f, 0, grow, sink);
+            if (trail > 0 && (design.trail() && moving || p.kind == 5)) {
                 int n = p.kind == 5 ? 7 : p.kind <= 1 ? 3 : 4;
                 float gap = p.kind == 5 ? 1.7f : .75f;
-                for (int k = 1; k <= n; k++) {
+                for (int k = 1; k <= n; k += 3 - trail) {
                     float pa = a - k * gap;
                     if (pa <= 0) break;
-                    draw(p, age - k * gap, pa, end, fade, .42f * (1 - k / (n + 1f)), k, sink);
+                    draw(p, age - k * gap, pa, end, fade, .42f * (1 - k / (n + 1f)), k, grow, sink);
                 }
             }
         }
     }
 
-    private void draw(P p, float age, float a, float end, float fade, float mul, int ghost, Sink sink) {
+    private void draw(P p, float age, float a, float end, float fade, float mul, int ghost, float grow, Sink sink) {
         float x, y, z, bright = mul, drop = 0, sizeMul = 1 - ghost * .07f;
         if (design.reveal() == Design.WRITE && p.kind <= 1) {
             // Cada chispa aparece en su sitio con un pequeño salto
-            float e = 1 - (float) Math.pow(2, -9 * Math.min(1, a / 9f));
+            float e = ease(a / 9f);
             float jump = (1 - e) * margin * .28f;
             float ang = p.seed * 6.283f;
             x = p.tx + (float) Math.cos(ang) * jump; y = p.ty + (float) Math.sin(ang) * jump; z = p.tz;
             sizeMul *= 1 + Math.max(0, 1 - a / 7f) * 1.1f;
         } else {
             float g = p.kind == 5 ? 26 : GROW + p.seed * 3;
-            float e = 1 - (float) Math.pow(2, -9 * Math.min(1, a / g));
+            float e = ease(a / g);
             x = p.ox + (p.tx - p.ox) * e; y = p.oy + (p.ty - p.oy) * e; z = p.tz * e;
         }
         float f = age - end;
@@ -376,8 +399,11 @@ public final class Burst extends Anim {
         } else if (f > 0) c = mix(c, 0xFF6A1F, Math.min(1, f / fade));
         float hot = Math.max(0, 1 - a / 9f);
         c = mix(c, 0xFFFFFF, hot * .75f);
-        sink.spark(x, y, z, drop, p.size * sizeMul * (1 + hot * .35f), c, bright, ghost == 0 ? (p.art ? .08f : .55f) + .45f * hot : 0);
+        sink.spark(x, y, z, drop, p.size * grow * sizeMul * (1 + hot * .35f), c, bright, ghost == 0 ? (p.art ? .08f : .55f) + .45f * hot : 0);
     }
+
+    /** Salida rápida que se frena. Ya quieta no hace falta recalcularla. */
+    private static float ease(float t) { return t >= 1 ? SETTLED : 1 - (float) Math.pow(2, -9 * t); }
 
     private static float hash(int i, float s) {
         int h = i * 374761393 + Float.floatToIntBits(s) * 668265263;

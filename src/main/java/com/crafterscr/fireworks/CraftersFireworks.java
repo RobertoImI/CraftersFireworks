@@ -27,7 +27,9 @@ import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -75,7 +77,9 @@ public class CraftersFireworks {
                 for (Firework f : List.of(Design.welcome(), Design.congrats(), Design.crafters(), Design.party(), Design.drawing(Art.flower(), 20, Design.NONE), Shell.star(), Shell.creeper(), Shell.grand())) out.accept(rocket(f, 1));
             }).build());
 
-    public CraftersFireworks(IEventBus bus) {
+    public CraftersFireworks(IEventBus bus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.CLIENT, Config.CLIENT);
+        container.registerConfig(ModConfig.Type.SERVER, Config.SERVER);
         BLOCKS.register(bus);
         BLOCK_ENTITIES.register(bus);
         ITEMS.register(bus);

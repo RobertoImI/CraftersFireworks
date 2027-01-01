@@ -6,10 +6,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
 
@@ -17,7 +20,8 @@ import org.lwjgl.glfw.GLFW;
 public class ClientInit {
     private static final KeyMapping OPEN = new KeyMapping("key.crafters_fireworks.open", GLFW.GLFW_KEY_H, "key.categories.crafters_fireworks");
 
-    public ClientInit(IEventBus bus) {
+    public ClientInit(IEventBus bus, ModContainer container) {
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ConfigurationScreen(mod, parent));
         bus.addListener(this::keys);
         bus.addListener(this::renderers);
         NeoForge.EVENT_BUS.addListener(this::tick);

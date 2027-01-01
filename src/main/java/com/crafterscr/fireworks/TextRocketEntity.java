@@ -1,5 +1,6 @@
 package com.crafterscr.fireworks;
 
+import com.crafterscr.fireworks.client.SkyRenderer;
 import com.crafterscr.fireworks.core.Firework;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -60,6 +61,8 @@ public class TextRocketEntity extends Entity implements ItemSupplier {
             startX = getX(); startY = getY(); startZ = getZ();
         }
         Firework d = CraftersFireworks.fireworkOf(getItem());
+        // Se prepara la explosión mientras el cohete sube, para que no haya un tirón al abrirse
+        if (flight == 0 && level().isClientSide) SkyRenderer.prepare(d);
         flight++;
         float life = Firework.flight(d.height()), u = Math.min(1F, flight / life);
         double up = d.height() * (1 - Math.pow(1 - u, 1.7)), out = entityData.get(FORWARD) * u, side = entityData.get(SIDE) * u;
@@ -77,7 +80,7 @@ public class TextRocketEntity extends Entity implements ItemSupplier {
 
     private void explode(Firework d) {
         if (level() instanceof ServerLevel server)
-            PacketDistributor.sendToPlayersNear(server, null, getX(), getY(), getZ(), 320, new Net.Explode(d, getX(), getY(), getZ(), entityData.get(YAW)));
+            PacketDistributor.sendToPlayersNear(server, null, getX(), getY(), getZ(), Config.VIEW_DISTANCE.get(), new Net.Explode(d, getX(), getY(), getZ(), entityData.get(YAW)));
         discard();
     }
 
