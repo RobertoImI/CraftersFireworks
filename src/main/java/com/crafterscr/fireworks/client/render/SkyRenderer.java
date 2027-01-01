@@ -1,6 +1,7 @@
 package com.crafterscr.fireworks.client.render;
 
 import com.crafterscr.fireworks.Config;
+import com.crafterscr.fireworks.client.compat.Shaders;
 import com.crafterscr.fireworks.firework.Design;
 import com.crafterscr.fireworks.firework.Firework;
 import com.crafterscr.fireworks.firework.Ground;
@@ -11,6 +12,7 @@ import com.crafterscr.fireworks.firework.animation.SmokeTrail;
 import com.crafterscr.fireworks.network.ExplodePayload.Link;
 import com.crafterscr.fireworks.util.VanillaFireworks;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -21,14 +23,12 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
 
 /** Explosiones de texto activas en el mundo. */
 public final class SkyRenderer {
@@ -69,6 +69,9 @@ public final class SkyRenderer {
         prepare(fw);
         return RECENT.get(fw).join();
     }
+
+    /** Silbido de un cohete al salir. */
+    public static void whistle(Vec3 from) { SkySounds.play(SkySounds.LAUNCH, from); }
 
     /** Estela de un cohete de humo, desde que sale. */
     public static void trail(Firework fw, Vec3 from, float yaw, float forward, float side) {
@@ -150,23 +153,24 @@ public final class SkyRenderer {
         add(a);
         if (fw instanceof Ground g) {
             switch (g.type()) {
-                case Ground.MINE -> sound(a, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 8F, .7F);
-                case Ground.CONFETTI -> sound(a, SoundEvents.FIREWORK_ROCKET_BLAST, 6F, .8F);
-                case Ground.SMOKE -> sound(a, SoundEvents.FIRE_EXTINGUISH, 1F, .8F);
-                default -> sound(a, SoundEvents.FIREWORK_ROCKET_LAUNCH, 3F, .7F);
+                case Ground.MINE -> SkySounds.play(SkySounds.MINE, pos);
+                case Ground.CONFETTI -> SkySounds.play(SkySounds.CONFETTI, pos);
+                case Ground.SMOKE -> SkySounds.play(SkySounds.HISS, pos);
+                default -> SkySounds.play(SkySounds.IGNITE, pos);
             }
         } else if (fw instanceof Design d && d.style() != Design.FIRE) {
             // Los drones van en silencio; el humo solo sisea, con un golpe sordo si llegó en cohete
-            if (d.smoke()) sound(a, SoundEvents.FIRE_EXTINGUISH, 5F, .6F);
-            if (d.smoke() && d.launched()) sound(a, SoundEvents.FIREWORK_ROCKET_BLAST, 8F, .6F);
+            if (d.smoke()) SkySounds.play(SkySounds.HISS, pos);
+            if (d.smoke() && d.launched()) SkySounds.play(SkySounds.PUFF, pos);
         } else if (a.burst.thunder) {
-            sound(a, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 24F, .5F);
-            sound(a, SoundEvents.LIGHTNING_BOLT_IMPACT, 16F, .8F);
-        } else if (a.burst.buzz) {
-            sound(a, SoundEvents.FIREWORK_ROCKET_BLAST, 20F, 1.2F);
-            sound(a, SoundEvents.BEE_LOOP_AGGRESSIVE, 10F, 1.7F);
+            SkySounds.play(SkySounds.THUNDER, pos);
+            SkySounds.play(SkySounds.CRACK, pos);
+            SkySounds.play(SkySounds.RUMBLE, pos);
+        } else if (a.burst.bees) {
+            SkySounds.play(SkySounds.SOFT, pos);
+            SkySounds.play(SkySounds.BEES, pos);
         }
-        else sound(a, !(fw instanceof Design d3) || d3.reveal() == Design.BURST ? SoundEvents.FIREWORK_ROCKET_LARGE_BLAST : SoundEvents.FIREWORK_ROCKET_BLAST, 20F, 1F);
+        else SkySounds.play(!(fw instanceof Design d3) || d3.reveal() == Design.BURST ? SkySounds.BIG : SkySounds.SOFT, pos, Math.min(1, (a.burst.width + a.burst.height) / 110));
         return a;
     }
 
@@ -191,31 +195,43 @@ public final class SkyRenderer {
         ACTIVE.add(a);
     }
 
-    private static void sound(Active a, SoundEvent s, float volume, float pitch) {
-        level.playLocalSound(a.pos.x, a.pos.y, a.pos.z, s, SoundSource.AMBIENT, volume, pitch, true);
-    }
-
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != level) enter(mc.level);
         if (level == null || mc.isPaused()) return;
         while (!WAITING.isEmpty() && WAITING.peek().figures.isDone()) drones(WAITING.poll());
+        SkySounds.tick();
+        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        List<Active> fires = new ArrayList<>();
         for (Active a : ACTIVE) {
             a.age++;
             boolean pop = false;
             while (a.nextPop < a.burst.pops.size() && a.burst.pops.get(a.nextPop) <= a.age) { pop |= a.burst.pops.get(a.nextPop) > 0; a.nextPop++; }
             if (a.ground && !a.burst.smoky && a.age < a.burst.life - 30) {
-                if (a.age % 14 == 0) sound(a, SoundEvents.FIRE_AMBIENT, 2F, 1.4F + level.random.nextFloat() * .4F);
-                if (a.crackle && a.age % 40 == 20) sound(a, SoundEvents.FIREWORK_ROCKET_TWINKLE, 3F, 1.1F);
+                fires.add(a);
             }
-            if (pop) sound(a, SoundEvents.FIREWORK_ROCKET_BLAST, a.ground ? 4F : 8F, 1.15F + level.random.nextFloat() * .35F);
-            if (a.age == 20 && a.twinkle) sound(a, SoundEvents.FIREWORK_ROCKET_TWINKLE, 20F, 1F);
+            if (pop) SkySounds.play(SkySounds.POP, a.pos);
+            if (a.age == 20 && a.twinkle) SkySounds.play(SkySounds.TWINKLE, a.pos);
+        }
+        // Los de suelo se turnan: el fuego se oye venir de un lado y de otro, sin sumar un ruido por cada uno
+        if (!fires.isEmpty() && SkySounds.every(fires.size() > 2 ? 9 : 14)) {
+            fires.removeIf(a -> a.pos.distanceToSqr(cam) > 70 * 70);
+            if (!fires.isEmpty()) {
+                Active a = fires.get(level.random.nextInt(fires.size()));
+                SkySounds.play(SkySounds.FIRE, a.pos);
+                if (a.crackle && level.random.nextInt(3) == 0) SkySounds.play(SkySounds.CRACKLE, a.pos);
+            }
         }
         ACTIVE.removeIf(a -> a.age > a.burst.life);
     }
 
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty()) return;
+        if (ACTIVE.isEmpty()) return;
+        boolean particles = event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES;
+        if (!particles && event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        // Un shader trataría las chispas como objetos del mundo: bordes negros y otros colores. Por eso, si hay uno, se dibujan cuando ya terminó
+        boolean shaders = Shaders.active();
+        if (particles == shaders) return;
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 cam = event.getCamera().getPosition();
         Vector3f left = event.getCamera().getLeftVector(), up = event.getCamera().getUpVector();
@@ -247,6 +263,14 @@ public final class SkyRenderer {
             a.burst.render(a.age + partial, (x, y, z, drop, size, rgb, bright, core) ->
                     batch.spark(cx + rx * x + ux * y + lx * z, cy + uy * y + ly * z - drop, cz + rz * x + uz * y + lz * z, size, rgb, bright, core), far, Math.max(far, extra), trail);
         }
+        if (shaders) {
+            Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+            // El shader pudo dejar otra configuración
+            RenderSystem.colorMask(true, true, true, true);
+            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            RenderSystem.backupProjectionMatrix();
+            RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
+        }
         var stack = RenderSystem.getModelViewStack();
         stack.pushMatrix();
         stack.identity();
@@ -255,5 +279,6 @@ public final class SkyRenderer {
         batch.draw(true);
         stack.popMatrix();
         RenderSystem.applyModelViewMatrix();
+        if (shaders) RenderSystem.restoreProjectionMatrix();
     }
 }

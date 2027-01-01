@@ -12,8 +12,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.ItemSupplier;
@@ -54,7 +52,6 @@ public class TextRocketEntity extends Entity implements ItemSupplier {
         e.entityData.set(YAW, yaw);
         e.entityData.set(SIDE, side);
         level.addFreshEntity(e);
-        level.playSound(null, x, y, z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.AMBIENT, 3.0F, 1.0F);
     }
 
     /** Los de suelo, los drones y el humo que sale de abajo no necesitan cohete: se avisa a los jugadores y cada uno los dibuja. */
@@ -90,6 +87,7 @@ public class TextRocketEntity extends Entity implements ItemSupplier {
         // Se prepara la explosión mientras el cohete sube, para que no haya un tirón al abrirse
         if (flight == 0 && level().isClientSide) {
             SkyRenderer.prepare(d);
+            SkyRenderer.whistle(position());
             if (d.smoke()) SkyRenderer.trail(d, position(), entityData.get(YAW), entityData.get(FORWARD), entityData.get(SIDE));
         }
         flight++;

@@ -59,8 +59,8 @@ public abstract class Anim {
     public boolean smoky;
     /** Hace un estruendo al abrirse. */
     public boolean thunder;
-    /** Zumba mientras vuela. */
-    public boolean buzz;
+    /** Lleva abejas, que suenan con un chisporroteo suave. */
+    public boolean bees;
 
     /** Con todo el detalle. */
     public final void render(float age, Sink sink) { render(age, sink, 1, 1, 2); }

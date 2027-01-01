@@ -40,7 +40,7 @@ public final class ShellBurst extends Anim {
                     special.add(x);
                     reach = Math.max(reach, x.reach);
                     thunder |= st.shape() == Shell.THUNDER;
-                    buzz |= st.shape() == Shell.BEES;
+                    bees |= st.shape() == Shell.BEES;
                     if (st.shape() == Shell.CROSSETTE) pops.add(14f);
                 }
                 default -> { ball(st, r, .25f, 90); reach = Math.max(reach, 3.2f); }
